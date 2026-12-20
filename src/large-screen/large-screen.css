@@ -707,3 +707,18 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 .large-queue-tools { position:sticky;top:0;z-index:2;background:var(--panel); }
 .large-queue-tools > span { margin-right:auto; }
 .large-queue-tools > button { margin-left:8px; }
+
+/* Car home resume card: keep the artwork, title and action in separate grid
+   cells. At car DPI the wide-screen rem and Android font boosting made the
+   inline action push its label out of the card and crush the title into a
+   one-character column. Fixed readable type and a second row for the action
+   give the title the full text column at every scale. */
+.large-home .large-resume { display:grid; grid-template-columns:86px 1fr; grid-template-rows:auto auto; column-gap:14px; row-gap:4px; align-items:center; align-content:center; height:auto; min-height:120px; padding:16px; overflow:hidden; }
+.large-home .large-resume>.artwork { grid-column:1; grid-row:1 / span 2; width:86px; height:86px; }
+.large-home .large-resume>.artwork[data-artwork-wide] { width:86px; height:62px; }
+.large-home .large-resume>div { grid-column:2; grid-row:1; align-self:end; min-width:0; width:100%; }
+.large-home .large-resume small { font-size:var(--text-12); line-height:1.35; }
+.large-home .large-resume h2 { margin:3px 0 0; font-size:var(--text-20); line-height:1.3; }
+.large-home .large-resume p { margin:2px 0 0; font-size:var(--text-14); line-height:1.35; }
+.large-home .large-resume>button { grid-column:2; grid-row:2; justify-self:start; align-self:center; flex:none; width:auto; max-width:100%; min-width:0; min-height:44px; height:auto; padding:8px 12px; gap:6px; font-size:var(--text-15); line-height:1.2; white-space:nowrap; }
+.large-home .large-resume>button svg { width:16px; height:16px; }

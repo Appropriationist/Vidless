@@ -477,3 +477,12 @@ test('large-screen app renders the dialog that resolves plugin permission reques
   assert.match(app, /import \{PluginPermissionDialog\} from '\.\.\/features\/plugins\/PluginPermissionDialog'/)
   assert.match(app, /<PluginPermissionDialog\s*\/>/)
 })
+
+test('car home resume action uses its own grid row so the title keeps the full text column', async () => {
+  const css = await readFile('src/large-screen/large-screen.css', 'utf8')
+  assert.ok(css.includes('grid-template-columns:86px 1fr; grid-template-rows:auto auto;'), 'hero has dedicated text and action rows')
+  assert.ok(css.includes('grid-column:2; grid-row:1;'), 'title area owns the full second column')
+  assert.ok(css.includes('grid-column:2; grid-row:2;'), 'action needs its own grid row')
+  assert.ok(css.includes('font-size:var(--text-15);'), 'action uses scalable typography tokens')
+  assert.ok(css.includes('max-width:100%;'), 'action cannot grow out of its grid cell')
+})

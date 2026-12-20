@@ -1,0 +1,9 @@
+{
+  "summary": "Android 手机与车机重打包0.1.3，并修复车机首页恢复卡片拥挤",
+  "detail": "Android phone arm64 and large-screen universal both rebuilt from current source with version0.1.3/10300 signed by existing debug cert SHA2560341c3...2441. Android old0.1.1 installed backup in MuMu actually discovered0.1.3.1 via update manifest, opened confirm and started download; actual HTTPS asset fetch failed in emulator after0%, recorded as boundary. Same-cert adb -r upgrades old10100->10300 both retaining firstInstallTime. Car real MuMu observed flex home card crushed title and big button clips; replaced hero with two-row grid robust at wide rem. armv7 needed CC lowercase target env + NDK linker. Published corrected car asset1317e748... replacing initially uploaded cb988...; phone e72448... unchanged.",
+  "kind": "fixed",
+  "platforms": [
+    "android",
+    "android-large"
+  ]
+}
