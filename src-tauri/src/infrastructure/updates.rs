@@ -22,13 +22,13 @@ pub const DOWNLOAD_PAGE: &str =
 pub const RELEASE_NOTES_PAGE: &str =
     "https://github.com/Appropriationist/Vidless/releases";
 pub const RELEASE_ENDPOINTS: [&str; 2] = [
-    "https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/manifest.json",
     "https://raw.githubusercontent.com/Appropriationist/Vidless/main/updates/manifest.json",
+    "https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/manifest.json",
 ];
 #[cfg(all(desktop, not(target_env = "ohos")))]
 pub const UPDATER_ENDPOINTS: [&str; 2] = [
-    "https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/updater.json",
     "https://raw.githubusercontent.com/Appropriationist/Vidless/main/updates/updater.json",
+    "https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/updater.json",
 ];
 const MAX_MANIFEST_BYTES: usize = 128 * 1024;
 pub const MAX_PACKAGE_BYTES: u64 = 256 * 1024 * 1024;
