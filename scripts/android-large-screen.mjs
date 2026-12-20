@@ -1,5 +1,11 @@
 // Build a disposable source snapshot. Never rewrite the phone's generated app.
 import {cp, mkdir, readFile, readdir, rm, symlink} from 'node:fs/promises'
+import {execFileSync} from 'node:child_process'
+// Windows without Developer Mode may create a directory junction but not a symlink.
+async function linkDependencies(workspace, dependencies) {
+  if (process.platform === 'win32') execFileSync('cmd.exe', ['/d', '/c', 'mklink', '/J', join(workspace, 'node_modules'), dependencies], {stdio: 'pipe'})
+  else await symlink(dependencies, join(workspace, 'node_modules'), 'dir')
+}
 import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {basename, join, resolve} from 'node:path'
@@ -26,7 +32,7 @@ await mkdir(workspace, {recursive: true})
 for (const name of ['package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'index.html', 'large-screen.html', 'src', 'src-tauri', 'native', 'public', 'assets', 'scripts', 'packages/plugin-sdk']) {
   await cp(join(root, name), join(workspace, name), {recursive: true, filter: path => !excluded.has(basename(path)) && !basename(path).startsWith('.env.')})
 }
-await symlink(join(root, 'node_modules'), join(workspace, 'node_modules'), 'dir')
+await linkDependencies(workspace, join(root, 'node_modules'))
 run('node', ['scripts/mobile-version.mjs', 'large-screen'])
 // Each Gradle ABI task starts Tauri with the platform configuration.
 await cp(join(workspace, 'src-tauri/tauri.large-screen.conf.json'), join(workspace, 'src-tauri/tauri.android.conf.json'))

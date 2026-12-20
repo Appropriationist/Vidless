@@ -63,6 +63,23 @@
     {
       "version": "0.1.3",
       "builds": {
+        "android": 1,
+        "android-large": 1
+      },
+      "changes": [
+        {
+          "id": "android-shared-polish-013",
+          "text": "手机版与车机版重新打包，同步 PC 已验收的界面与交互改进；红心确认会记住“仅喜欢”选择，并可一键取消。新包 versionCode 为 10300。"
+        },
+        {
+          "id": "android-inapp-update-013",
+          "text": "手机版与车机版的应用更新现在能收到新包提示并应用内下载安装；请用同一证书签名的新包覆盖，歌单、收藏与缓存保留。"
+        }
+      ]
+    },
+    {
+      "version": "0.1.3",
+      "builds": {
         "windows": 1
       },
       "changes": [
