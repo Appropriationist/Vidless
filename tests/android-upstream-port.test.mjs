@@ -13,7 +13,7 @@ test('car UI rebase starts from pinned upstream and records the real divergence'
   assert.equal(manifest.upstream.commit, '8edb9bc00cc7a2bcf8feb2adb4ca4c3d3b073638')
   assert.equal(manifest.largeScreenFiles['large-screen/TrackActions.tsx'].state, 'changed')
   assert.equal(manifest.largeScreenFiles['large-screen/LargeDialog.tsx'].state, 'changed')
-  assert.ok(manifest.findings.largeScreenOnlyUpstream.includes('large-screen/largeSharedDialog.tsx'))
+  assert.ok(manifest.findings.largeScreenOnlyUpstream.includes('src/large-screen/largeSharedDialog.tsx'))
   assert.equal(manifest.findings.upstreamLargeScreenTests.pass, 40)
   assert.match(manifest.findings.visualBaseline.fixture, /not Android device screenshot/)
   assert.match(readFileSync('docs/ANDROID_UPSTREAM_INTEGRATION.md', 'utf8'), /不是把原版 APK 直接当 Vidless 发布/)
