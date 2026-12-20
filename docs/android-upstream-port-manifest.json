@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "decision": "Rebuild Android car UI on upstream large-screen base and port fork-specific song features",
+  "upstream": {
+    "repository": "https://github.com/licpp/BiliMusic-Desktop",
+    "license": "MIT",
+    "commit": "8edb9bc00cc7a2bcf8feb2adb4ca4c3d3b073638",
+    "commitDate": "2026-12-20T09:06:13Z",
+    "version": "0.6.2",
+    "release": "v0.6.2",
+    "giteeMirrorNote": "cloned via gitee shallow then fetched audited commit from GitHub; baseline rendered is fetched commit, not stale mirror head"
+  },
+  "findings": {
+    "largeScreenFileCountUpstream": 28,
+    "largeScreenFileCountFork": 27,
+    "largeScreenSame": 12,
+    "largeScreenChanged": 15,
+    "largeScreenOnlyUpstream": [
+      "src/large-screen/largeSharedDialog.tsx"
+    ],
+    "upstreamLargeScreenTests": {
+      "files": [
+        "tests/large-screen.test.mjs",
+        "tests/large-screen-select.test.mjs",
+        "tests/large-player-navigation.test.mjs",
+        "tests/large-collection-metadata.test.mjs"
+      ],
+      "tests": 40,
+      "pass": 40,
+      "fail": 0
+    },
+    "upstreamBuild": {
+      "command": "node node_modules/vite/bin/vite.js build --mode large-screen",
+      "viteExit": 0,
+      "edition": "large-screen",
+      "target": "chrome66"
+    },
+    "visualBaseline": {
+      "evidence": "docs/evidence/android-upstream-audit/original-upstream-0.6.2-headless-1280x720-stubbed.png",
+      "sha256": "a499e735a8ebdfc0403b99143bed0e20e443a31dfe514e7992c59d6112e6ca01",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "renderer": "Playwright headless with installed Google Chrome 158.0.8127.108; no visible app window",
+      "source": "compiled original src/large-screen at pinned commit",
+      "fixture": "headless API stub; not real database, not Android device screenshot; sample song/playlist from UI fallback, no real user data observed, no API requests used to populate"
+    }
+  },
+  "largeScreenFiles": {
+    "large-screen/BatchMatch.tsx": {
+      "upstreamSha256": "d9ec8081bdfec52f2db24391b0d2f866bdd2b77cf4718779964d9ceaeb8a19b2",
+      "forkSha256": "d9ec8081bdfec52f2db24391b0d2f866bdd2b77cf4718779964d9ceaeb8a19b2",
+      "upstreamBytes": 1884,
+      "forkBytes": 1884,
+      "state": "same"
+    },
+    "large-screen/DownloadDialog.tsx": {
+      "upstreamSha256": "004c835862bef453df7564330bd1cd379738d2d253b5d8b97469659dcba2fd4e",
+      "forkSha256": "ab3bfdcd76b1e1fadb50d7bc483acc136efea4a09f1dbadeebd42f01153a0c12",
+      "upstreamBytes": 5942,
+      "forkBytes": 5964,
+      "state": "changed"
+    },
+    "large-screen/LargeDialog.tsx": {
+      "upstreamSha256": "81e5929eb1292c3ac99721acd0e25067da919b7271b7197c86d74a43030b0f60",
+      "forkSha256": "60cb0d7e88fa30a7f98f962013042a5442446bbdeb1bcddb590be31d6010d70a",
+      "upstreamBytes": 8968,
+      "forkBytes": 2400,
+      "state": "changed"
+    },
+    "large-screen/LargeScreenApp.tsx": {
+      "upstreamSha256": "5e888810eb85992cb88a085e1584c72dc2a0c6f184b141e3285a90514657657a",
+      "forkSha256": "a5e76b34c4eb2016ffcd43d30a1de459944ce6fefdec1d4f188f405ba6250d35",
+      "upstreamBytes": 28333,
+      "forkBytes": 28715,
+      "state": "changed"
+    },
+    "large-screen/Library.tsx": {
+      "upstreamSha256": "6ea145a051539904dae2fda72ef7d3b64c6e465a65b792b28095a1f9095b9a2a",
+      "forkSha256": "057e68d5d509abba05ddac315346f48633b2129d506fb84bd7d5a05de160514c",
+      "upstreamBytes": 68143,
+      "forkBytes": 78304,
+      "state": "changed"
+    },
+    "large-screen/LibraryImport.tsx": {
+      "upstreamSha256": "32b760fcb6f62ebbcf83e8c1fd3dda63ff990579d3a4b4737b079b42d62f790a",
+      "forkSha256": "32b760fcb6f62ebbcf83e8c1fd3dda63ff990579d3a4b4737b079b42d62f790a",
+      "upstreamBytes": 4073,
+      "forkBytes": 4073,
+      "state": "same"
+    },
+    "large-screen/LyricSearch.tsx": {
+      "upstreamSha256": "b0d256e27be1250a60214c0212743077f5709a2376255ff72d9dc026d1d0053a",
+      "forkSha256": "b0d256e27be1250a60214c0212743077f5709a2376255ff72d9dc026d1d0053a",
+      "upstreamBytes": 7682,
+      "forkBytes": 7682,
+      "state": "same"
+    },
+    "large-screen/Offline.tsx": {
+      "upstreamSha256": "e261c5fe785ff97252cc2dd8ada873d056e9de04bae65697e1ce58df8566d7b4",
+      "forkSha256": "58bb0c787564276ffc802ef8fb0c3f2d50deeb6b7477a9a1874e90f08149bce2",
+      "upstreamBytes": 7173,
+      "forkBytes": 7120,
+      "state": "changed"
+    },
+    "large-screen/Player.tsx": {
+      "upstreamSha256": "3ad7b7db7442acb0dcbb917a1c24c3231e11f9df04b1bccee99a07cca063ab10",
+      "forkSha256": "95b1e29ede934b9ebf1cdb443b59c0f98bfe866a373c38301f958bb70ff72c27",
+      "upstreamBytes": 50436,
+      "forkBytes": 40639,
+      "state": "changed"
+    },
+    "large-screen/Settings.tsx": {
+      "upstreamSha256": "d68f96d62fa450b7b60ac36b6a9374b54de7242bc77fde1df322589530b1dc85",
+      "forkSha256": "ddb2abf62d3ddde18445c01bc48dda425fbf430ee711a3fd37a5ad750f976798",
+      "upstreamBytes": 10942,
+      "forkBytes": 11146,
+      "state": "changed"
+    },
+    "large-screen/Sleep.tsx": {
+      "upstreamSha256": "48f066f5d926d63d761403aa610eb155ebe6d0282dac9212f55cc443f3f6f047",
+      "forkSha256": "48f066f5d926d63d761403aa610eb155ebe6d0282dac9212f55cc443f3f6f047",
+      "upstreamBytes": 2864,
+      "forkBytes": 2864,
+      "state": "same"
+    },
+    "large-screen/TrackActions.tsx": {
+      "upstreamSha256": "a4c825f5fb0e0b293486c6dbe86cda60cca53140dcfd75c28fcabd17a2097369",
+      "forkSha256": "75ec3b1cc8fa1e6dbbf51983d0230ee60fbad9dc5a9105487f089bcbe6324285",
+      "upstreamBytes": 27310,
+      "forkBytes": 13636,
+      "state": "changed"
+    },
+    "large-screen/collectionMetadata.ts": {
+      "upstreamSha256": "e79ed3742f3db86802c1f37037769b12c8e489f95856263eeb002e1aecade270",
+      "forkSha256": "e79ed3742f3db86802c1f37037769b12c8e489f95856263eeb002e1aecade270",
+      "upstreamBytes": 2120,
+      "forkBytes": 2120,
+      "state": "same"
+    },
+    "large-screen/danmaku.tsx": {
+      "upstreamSha256": "d5b2c41b57f14e295c199de91271fd04e51c9b8512c8ce332ae648c1594deb81",
+      "forkSha256": "d5b2c41b57f14e295c199de91271fd04e51c9b8512c8ce332ae648c1594deb81",
+      "upstreamBytes": 2848,
+      "forkBytes": 2848,
+      "state": "same"
+    },
+    "large-screen/dialogInert.ts": {
+      "upstreamSha256": "154a5d805467e5b7b25b9663fc199775ade24eaf28d5313d5a8d03340811556f",
+      "forkSha256": "154a5d805467e5b7b25b9663fc199775ade24eaf28d5313d5a8d03340811556f",
+      "upstreamBytes": 60,
+      "forkBytes": 60,
+      "state": "same"
+    },
+    "large-screen/focus.ts": {
+      "upstreamSha256": "c15978657147815cab7e898e664d808a1a493aa12288af418f23c0d72e8b0edf",
+      "forkSha256": "8b2d89f15166dada9e48167dc79d46eae82303d065e55261fce3bdae4fec32ac",
+      "upstreamBytes": 16274,
+      "forkBytes": 15176,
+      "state": "changed"
+    },
+    "large-screen/keyboard.tsx": {
+      "upstreamSha256": "bfd7d63a72775ce84babee6d041c20457b745c21dcb43f4a8071807373b52dd4",
+      "forkSha256": "bfd7d63a72775ce84babee6d041c20457b745c21dcb43f4a8071807373b52dd4",
+      "upstreamBytes": 2129,
+      "forkBytes": 2129,
+      "state": "same"
+    },
+    "large-screen/large-screen.css": {
+      "upstreamSha256": "c3eb860f1e0a657ceefd2316adf5f8e6fa74e4932478570f114c31bba6a2a240",
+      "forkSha256": "0e26e1dafcd4d406eb5ab8ae5973e7bb83eb3453b274341d0f4cb7cbe7173413",
+      "upstreamBytes": 85491,
+      "forkBytes": 69920,
+      "state": "changed"
+    },
+    "large-screen/library-import.css": {
+      "upstreamSha256": "11fea396d61651be0f8c04058af26e210a207a71ed5de7346d35c358e90df588",
+      "forkSha256": "11fea396d61651be0f8c04058af26e210a207a71ed5de7346d35c358e90df588",
+      "upstreamBytes": 6274,
+      "forkBytes": 6274,
+      "state": "same"
+    },
+    "large-screen/main.tsx": {
+      "upstreamSha256": "d86e2f837c2d29f2773247223b1d4d6ff1e889935fd7f2c8261f34053af607cb",
+      "forkSha256": "c84eb10162604bd8940a4ab0823bbf43e10aaae0fc760a19f6450ba7aad01ae7",
+      "upstreamBytes": 4354,
+      "forkBytes": 3281,
+      "state": "changed"
+    },
+    "large-screen/navigation.ts": {
+      "upstreamSha256": "41b1972a2cb4a30270c28dbc17b0ed429aa7d88180666b5229ee26c9636bb281",
+      "forkSha256": "41b1972a2cb4a30270c28dbc17b0ed429aa7d88180666b5229ee26c9636bb281",
+      "upstreamBytes": 3953,
+      "forkBytes": 3953,
+      "state": "same"
+    },
+    "large-screen/playbackContext.ts": {
+      "upstreamSha256": "8b0fac872166c47bfcac461e992c1d77d48c7d6e979a8628d0b7ec83f37a1ee7",
+      "forkSha256": "1439f2db10bddaf8bfe01960d50933c43e835c9b324bdc8d8c56bc91ea1ae475",
+      "upstreamBytes": 644,
+      "forkBytes": 556,
+      "state": "changed"
+    },
+    "large-screen/playerLayout.ts": {
+      "upstreamSha256": "a11b99544542970c1277917bc6c4e0ecab479e0fc5f8c1e83e3a72f40d187e98",
+      "forkSha256": "0acf014f889d6ec1a78be559b4ae40699e034b2c166e1c223665d52bc39f57d6",
+      "upstreamBytes": 2069,
+      "forkBytes": 1731,
+      "state": "changed"
+    },
+    "large-screen/playerNavigation.ts": {
+      "upstreamSha256": "7c6c6ab684b4cdcfff30fbd565708b9d76c4f8f7637d63b2777ce0d5ce5e64bc",
+      "forkSha256": "7c6c6ab684b4cdcfff30fbd565708b9d76c4f8f7637d63b2777ce0d5ce5e64bc",
+      "upstreamBytes": 909,
+      "forkBytes": 909,
+      "state": "same"
+    },
+    "large-screen/selection.css": {
+      "upstreamSha256": "b96f3ed55525f8639be03a2b7583220e65aa238acc73d42da1d240fe361cf722",
+      "forkSha256": "24577c67740754cb8f984c4a0e8c5cf1e69546b24d6545a8ed721db5573c52e6",
+      "upstreamBytes": 1058,
+      "forkBytes": 913,
+      "state": "changed"
+    },
+    "large-screen/useVideoEntry.ts": {
+      "upstreamSha256": "5daea8606c2e2ee0313f1dc7d49e81302df280d0822687989749054e9f1d0b9b",
+      "forkSha256": "5daea8606c2e2ee0313f1dc7d49e81302df280d0822687989749054e9f1d0b9b",
+      "upstreamBytes": 2197,
+      "forkBytes": 2197,
+      "state": "same"
+    },
+    "large-screen/videoEntry.ts": {
+      "upstreamSha256": "0ac112fb98e89d6dbf2c674b0150f1c11005451bc5b730af7c2a7fb0cf8fbb60",
+      "forkSha256": "e0a356e3f10b038c39d54221910c2c1aa1655858d89ab25c1019ec36b6b22284",
+      "upstreamBytes": 1065,
+      "forkBytes": 689,
+      "state": "changed"
+    }
+  },
+  "portScopes": {
+    "keepSharedPortable": [
+      "Song catalog search and matching/version scoring",
+      "Download selection/progress/retry and offline storage",
+      "Favorites including explicit favorite-only preference and cancel",
+      "Lyric search with safe stem recall and identity validation",
+      "Playback compatibility fixes shared by Android native backend"
+    ],
+    "redesignForCar": [
+      "Navigation density, typography and color theme",
+      "Home resume card and shortcuts layout",
+      "Search/results focus model and large-screen cards",
+      "Download dialogs/list actions exposed through controller",
+      "Settings disclosure layout for touchscreen/remote"
+    ],
+    "doNotPort": [
+      "Desktop floating lyrics/tray/hotkeys only UI",
+      "Desktop window sizing and dense mouse hover-only affordances",
+      "Public feedback form as functional dependency when backend unavailable"
+    ]
+  }
+}
