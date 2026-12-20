@@ -64,7 +64,7 @@ Android 大屏 / 车机（1280×720，横屏触控与遥控器布局）：
 
 ## 下载
 
-Windows 当前版本 **0.1.2**（构建 1），发布页：[github.com/Appropriationist/Vidless/releases/tag/v0.1.2](https://github.com/Appropriationist/Vidless/releases/tag/v0.1.2)。Android 两版当前仍为 **0.1.1**（构建 1），下载见对应章节。
+Windows 当前版本 **0.1.3**（构建 1），发布页：[github.com/Appropriationist/Vidless/releases/tag/v0.1.3](https://github.com/Appropriationist/Vidless/releases/tag/v0.1.3)。Android 两版当前仍为 **0.1.1**（构建 1），下载见对应章节。
 
 ### Windows x64
 
@@ -74,8 +74,8 @@ Windows 安装包未进行商业代码签名。下载后如遇 SmartScreen 或�
 
 | 文件 | 说明 |
 | --- | --- |
-| [`Vidless_0.1.2_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.2/Vidless_0.1.2_x64-setup.exe) | **安装版（推荐初次使用）**；双击按向导安装到当前 Windows 用户，不需要管理员权限，之后从开始菜单启动 |
-| [`Vidless_0.1.2_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.2/Vidless_0.1.2_portable_windows_x64.zip) | **免安装版（绿色版）**；用 Windows 自带的解压或 7-Zip / WinRAR 解压到普通文件夹，再双击其中的 `Vidless_0.1.2_portable_windows_x64/Vidless_0.1.1_portable.exe`；不要直接在压缩包里双击 |
+| [`Vidless_0.1.3_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.3/Vidless_0.1.3_x64-setup.exe) | **安装版（推荐初次使用）**；双击按向导安装到当前 Windows 用户，不需要管理员权限，之后从开始菜单启动 |
+| [`Vidless_0.1.3_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.3/Vidless_0.1.3_portable_windows_x64.zip) | **免安装版（绿色版）**；用 Windows 自带的解压或 7-Zip / WinRAR 解压到普通文件夹，再双击其中的 `Vidless_0.1.3_portable_windows_x64/Vidless_0.1.1_portable.exe`；不要直接在压缩包里双击 |
 
 ### Android 手机 / 平板（ARM64）
 
@@ -97,6 +97,11 @@ Windows 安装包未进行商业代码签名。下载后如遇 SmartScreen 或�
 - **两个包的区别**：`arm64-selfsigned.apk` 是手机专用版，只有 ARM64、跟随设备横竖屏；`universal-selfsigned.apk` 是车机 / 大屏专用版，包含 ARM64 与 ARMv7，启动后锁定横屏并面向遥控器方向键设计。两个包包名不同（`app.bilimusic.mobile` / `app.bilimusic.large`），可同时安装；手机用手机版，车机用大屏版。发布目录只保留这两个已签名 APK，未签名的 `aligned.apk` / `*-unsigned.apk` 与 `.idsig` 是构建中间产物，不用于安装。
 
 > 安装包未使用商业代码签名：Windows 首次运行可能出现 SmartScreen 提示；Android 包使用开发签名证书。完整发布说明见 [`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)。Windows 安装器启动时要求 `%TEMP%` 可写；临时目录被拦截或磁盘已满时，请直接用免安装 ZIP，不必改动系统设置。
+
+## 0.1.3 更新摘要
+
+- **版本号 0.1.3（Windows build 1，界面完整版本 0.1.3.1）**：应用内更新真正可用。设置 → 应用更新 → 检查更新，发现新版后点「下载更新」，应用会下载经过签名校验的安装包，再点「安装并重启」即可更新并重新打开，无需自己找下载页或反复手动重装。引导阶段的 0.1.1 旧版不包含这套新更新链路，因此这一步仍需安装一次 0.1.3；之后的签名更新由应用自己完成。
+- 更新源优先使用 jsDelivr 上的同一仓库清单，raw.githubusercontent 作为备用，避免国内网络访问 raw 超时导致“检查更新”无响应或仍读旧版本。更新包必须匹配内置的签名公钥，且签名绑定的版本必须等于清单版本；校验不通过就不会安装，也不会执行未签名的桌面更新载荷。设置里原有确认步骤保留，安装前仍会保存本地播放队列和进度。
 
 ## 0.1.2 更新摘要
 

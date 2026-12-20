@@ -211,6 +211,16 @@ test('signed builds and the Rust verifier use the same public key', async () => 
   assert.equal(config.bundle.createUpdaterArtifacts, true)
   const base = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'))
   assert.equal(base.plugins.updater.pubkey, key)
+  // Desktop updates use the signed Tauri feed. The CDN copy is reachable where
+  // GitHub raw is slow; the signature and version binding are checked locally.
+  assert.equal(base.plugins.updater.requireSignedVersion, true)
+  assert.deepEqual(base.plugins.updater.endpoints, [
+    'https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/updater.json',
+    'https://raw.githubusercontent.com/Appropriationist/Vidless/main/updates/updater.json'
+  ])
+  const rust = await readFile('src-tauri/src/infrastructure/updates.rs', 'utf8')
+  assert.match(rust, /UPDATER_ENDPOINTS: \[&str; 2\] = \[\s*"https:\/\/cdn\.jsdelivr\.net\/gh\/Appropriationist\/Vidless@main\/updates\/updater\.json"/)
+  assert.match(rust, /RELEASE_ENDPOINTS: \[&str; 2\] = \[\s*"https:\/\/cdn\.jsdelivr\.net\//)
   assert.equal(config.plugins, undefined, 'signing overlay inherits the ordinary startup configuration')
   assert.match(await readFile('src-tauri/src/lib.rs', 'utf8'), /include_str!\("\.\.\/update-public-key\.txt"\)/)
 })

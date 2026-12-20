@@ -2,11 +2,19 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Vidless",
   "mainBinaryName": "vidless-desktop",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "identifier": "app.vidless.desktop",
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQxODM3RDgzNTI0NDQ3Q0QKUldUTlIwUlNnMzJEUWJMeWVBQzZEdXU5UDR4bCtYLzBvOWM4eXVhS3ZVaWYwRWh0N1A1ZE1QRnUK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZDREI4MkI0RTkyNjg0MTAKUldRUWhDYnB0SUxiYkVIbGVFWU5Pc0ZQVGt4WENvMWFMc0tWNHdoczNCUXpuRzAyV0xNRDJWMlAK",
+      "endpoints": [
+        "https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/updater.json",
+        "https://raw.githubusercontent.com/Appropriationist/Vidless/main/updates/updater.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   },
   "build": {

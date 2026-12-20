@@ -1,0 +1,8 @@
+{
+  "kind": "added",
+  "platforms": [
+    "windows"
+  ],
+  "summary": "Windows 0.1.3 接入签名应用内更新：设置中检查、下载、校验、安装并重启；更新清单优先走更易访问的 CDN，缺失签名时不执行桌面更新载荷。",
+  "detail": "版本0.1.3（Windows build1，界面0.1.3.1）。此前 tauri.conf createUpdaterArtifacts=false、updates::UPDATER_ENDPOINTS为空且无签名更新清单，桌面端仅打开 releases 下载页，用户每次修复都要手动重装。本次生成新 updater 密钥，仅公钥写入 src-tauri/update-public-key.txt 和 tauri.conf plugins.updater.pubkey，私钥保存在本地 env/updater-keys 不提交。tauri.conf 设置 endpoints（jsDelivr @main/updates/updater.json 第一，raw github第二）、requireSignedVersion=true、windows.installMode=passive；updates.rs UPDATER_ENDPOINTS 同步两条；RELEASE_ENDPOINTS 也 CDN 优先再 raw。发布时用 tauri signer sign --app-version 0.1.3 绑定版本的签名，生成 updates/updater.json 指向 github release Windows NSIS 安装包（该包同时是普通安装包），客户端 updater 验证签名与版本，现有下载/安装/确认和退出前保存队列接入真实计划。notes仅承诺从0.1.3开始应用内更新；旧0.1.1 build3与已发布无新公钥0.1.2仍须手动安装一次。Android未重打包，清单旧android版本保持0.1.1 build1。"
+}

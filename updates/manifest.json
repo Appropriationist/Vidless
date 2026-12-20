@@ -1,22 +1,22 @@
 {
-  "version": "0.1.2",
+  "version": "0.1.3",
   "platforms": [
     {
       "id": "windows",
       "status": "available",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "build": 1,
-      "file": "Vidless_0.1.2_x64-setup.exe",
-      "size": 9701003,
-      "sha256": "88b099b063ccbd07dd18d059a34905ea56cd01e89d26cb46170a303b978e800b",
+      "file": "Vidless_0.1.3_x64-setup.exe",
+      "size": 9696492,
+      "sha256": "e6605ab814f2daa9ecac491cc662dda6b88f1075c7e61791107a72bbb5ca2b0f",
       "channels": [
         {
           "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.2/Vidless_0.1.2_x64-setup.exe"
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.3/Vidless_0.1.3_x64-setup.exe"
         },
         {
           "id": "github-current",
-          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.2/Vidless_0.1.2_x64-setup.exe"
+          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.3/Vidless_0.1.3_x64-setup.exe"
         }
       ]
     },
@@ -60,6 +60,18 @@
     }
   ],
   "updateNotes": [
+    {
+      "version": "0.1.3",
+      "builds": {
+        "windows": 1
+      },
+      "changes": [
+        {
+          "id": "in-app-signed-update",
+          "text": "设置 → 应用更新现在可以下载、校验并安装新版后自动重启，无需每次手动下载重装；桌面更新仅接受与内置公钥匹配且版本绑定的签名安装包，同时优先从更易访问的镜像清单检查更新。"
+        }
+      ]
+    },
     {
       "version": "0.1.2",
       "builds": {

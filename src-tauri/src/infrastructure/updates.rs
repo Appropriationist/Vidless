@@ -10,21 +10,26 @@ use std::{collections::HashSet, time::Duration};
 // A raw file on the main branch is enough — no API, no token, no rate limit —
 // and the manifest ships with the code, so publishing a release is a commit.
 //
-// `UPDATER_ENDPOINTS` stays empty: Tauri's own updater needs a signing key pair
-// and would replace this build with whatever the key signs. This fork ships its
-// package through the manifest instead, which keeps the download URL, the size
-// and the hash in one reviewable place.
+// `UPDATER_ENDPOINTS` serves the signed desktop updater feed. The Tauri plugin
+// verifies the artifact signature against update-public-key.txt before the NSIS
+// updater may run, and requireSignedVersion binds that signature to the version
+// announced here. A missing/mismatched signed feed falls back to the ordinary
+// catalog download page; it never runs an unsigned desktop payload.
 //
 // `DOWNLOAD_PAGE` and `RELEASE_NOTES_PAGE` are opened by the settings buttons.
 pub const DOWNLOAD_PAGE: &str =
     "https://github.com/Appropriationist/Vidless/releases";
 pub const RELEASE_NOTES_PAGE: &str =
     "https://github.com/Appropriationist/Vidless/releases";
-pub const RELEASE_ENDPOINTS: [&str; 1] = [
+pub const RELEASE_ENDPOINTS: [&str; 2] = [
+    "https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/manifest.json",
     "https://raw.githubusercontent.com/Appropriationist/Vidless/main/updates/manifest.json",
 ];
 #[cfg(all(desktop, not(target_env = "ohos")))]
-pub const UPDATER_ENDPOINTS: [&str; 0] = [];
+pub const UPDATER_ENDPOINTS: [&str; 2] = [
+    "https://cdn.jsdelivr.net/gh/Appropriationist/Vidless@main/updates/updater.json",
+    "https://raw.githubusercontent.com/Appropriationist/Vidless/main/updates/updater.json",
+];
 const MAX_MANIFEST_BYTES: usize = 128 * 1024;
 pub const MAX_PACKAGE_BYTES: u64 = 256 * 1024 * 1024;
 #[derive(Deserialize)]

@@ -1,0 +1,12 @@
+{
+  "version": "0.1.3",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUWhDYnB0SUxiYkp2N2pmK0YxUTFVL21oUDRhbXlkQnlVcWxaWm5yaGVHa1JtNE96anNXZnN6VnREZ1ozSk9MLzRKZS9DaE9aS0ozNGV3RVVQSiswNFVSODZYNkFQbUFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzU1NDgwCWZpbGU6VmlkbGVzc18wLjEuM194NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjMKcXRiTythajA2SU55MXYxZ0tSZVhoLysvVENEWFkraE45VTNreityNHk1VEZBNHZ5dkJzYmZQUk5MalZqbjVGYTR3MGg5alJ1R0ZOUS8vSWdZKy9BQUE9PQo=",
+      "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.3/Vidless_0.1.3_x64-setup.exe",
+      "size": 9696492,
+      "sha256": "e6605ab814f2daa9ecac491cc662dda6b88f1075c7e61791107a72bbb5ca2b0f",
+      "build": 1
+    }
+  }
+}
