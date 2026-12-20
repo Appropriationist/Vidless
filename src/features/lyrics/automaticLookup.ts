@@ -3,6 +3,7 @@ import type {LyricCandidate} from '../../domain/lyrics'
 import {candidateLines} from '../../domain/lrc'
 import {chooseAutomaticLyrics} from '../../domain/automaticLyrics'
 import {songQueries, songTextIdentity, songTitleIdentity, type SongQuery} from '../../domain/songIdentity'
+import {lyricQueryAliases} from '../../domain/lyricQueryVariants'
 
 export type AutomaticLyricLookup = {
   candidate?: LyricCandidate
@@ -30,7 +31,8 @@ export async function lookupAutomaticLyrics(
   valid: () => boolean = () => true,
   preferred?: SongQuery
 ): Promise<AutomaticLyricLookup> {
-  const queries = songQueries(track)
+  const primary = songQueries(track)
+  const queries = [...primary]
   if (preferred && preferred.title.trim()) {
     /* A remembered manual query is tried first (the lyrics page prefill), then
        the parser's orientations — never in place of them. */
@@ -38,6 +40,26 @@ export async function lookupAutomaticLyrics(
     const identity = (value: SongQuery) => `${songTitleIdentity(value.title)}|${songTextIdentity(value.artist)}`
     const rest = queries.filter(query => identity(query) !== identity(first))
     queries.splice(0, queries.length, first, ...rest)
+  }
+  // Recall fallback only: exact/near acceptance below still decides whether a
+  // candidate is safe to apply. These variants run after the resolved title
+  // orientations, and a primary hit returns before they are ever requested.
+  const identity = (query: SongQuery) => `${songTitleIdentity(query.title)}|${songTextIdentity(query.artist)}`
+  const tried = new Set(queries.map(identity))
+  // These shortened searches are recall aids only. They must never become the
+  // title used to validate a result: validating "敕勒歌" against the stem
+  // "敕勒" would let an arbitrary-duration candidate through sharesTitle's
+  // closest tier. Alias results are checked against the track's real title
+  // (and all original orientations), just as if a provider returned them for
+  // the primary search.
+  const recallAliases = new Set<string>()
+  for (const query of lyricQueryAliases(primary)) {
+    const key = identity(query)
+    if (!tried.has(key)) {
+      tried.add(key)
+      queries.push(query)
+      recallAliases.add(key)
+    }
   }
   let unavailable = false,
     successes = 0,
@@ -49,7 +71,7 @@ export async function lookupAutomaticLyrics(
       if (!valid()) break
       successes++
       if (result.warning) unavailable = true
-      const candidate = chooseAutomaticLyrics(track, result.candidates, query)
+      const candidate = chooseAutomaticLyrics(track, result.candidates, recallAliases.has(identity(query)) ? undefined : query)
       if (candidate && candidateLines(candidate).length) return {candidate, unavailable: false}
     } catch (error) {
       if (!valid()) break

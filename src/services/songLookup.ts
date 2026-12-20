@@ -2,8 +2,9 @@ import {songQueries, type SongQuery, type SongQueryInput} from '../domain/songId
 
 /** Bound ambiguous title lookups to two orientations. Recognition does not
  * choose a result or write metadata; each feature retains that responsibility. */
-export async function lookupSongs<T>(input: SongQueryInput, request: (query: SongQuery) => Promise<{items: T[]; warning?: string}>, identity: (item: T) => string, valid: () => boolean) {
-  const queries = songQueries(input),
+export async function lookupSongs<T>(input: SongQueryInput, request: (query: SongQuery) => Promise<{items: T[]; warning?: string}>, identity: (item: T) => string, valid: () => boolean, expand: (primary: SongQuery[]) => SongQuery[] = () => []) {
+  const primary = songQueries(input),
+    queries = [...primary, ...expand(primary)],
     items = new Map<string, T>(),
     warnings = new Set<string>()
   let successes = 0,

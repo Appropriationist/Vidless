@@ -64,8 +64,7 @@ Android 大屏 / 车机（1280×720，横屏触控与遥控器布局）：
 
 ## 下载
 
-当前版本 **0.1.1**，发布页：
-[github.com/Appropriationist/Vidless/releases/tag/v0.1.1](https://github.com/Appropriationist/Vidless/releases/tag/v0.1.1)
+Windows 当前版本 **0.1.2**（构建 1），发布页：[github.com/Appropriationist/Vidless/releases/tag/v0.1.2](https://github.com/Appropriationist/Vidless/releases/tag/v0.1.2)。Android 两版当前仍为 **0.1.1**（构建 1），下载见对应章节。
 
 ### Windows x64
 
@@ -75,8 +74,8 @@ Windows 安装包未进行商业代码签名。下载后如遇 SmartScreen 或�
 
 | 文件 | 说明 |
 | --- | --- |
-| [`Vidless_0.1.1_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe) | **安装版（推荐初次使用）**；双击按向导安装到当前 Windows 用户，不需要管理员权限，之后从开始菜单启动 |
-| [`Vidless_0.1.1_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_portable_windows_x64.zip) | **免安装版（绿色版）**；用 Windows 自带的解压或 7-Zip / WinRAR 解压到普通文件夹，再双击其中的 `Vidless_0.1.1_portable_windows_x64/Vidless_0.1.1_portable.exe`；不要直接在压缩包里双击 |
+| [`Vidless_0.1.2_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.2/Vidless_0.1.2_x64-setup.exe) | **安装版（推荐初次使用）**；双击按向导安装到当前 Windows 用户，不需要管理员权限，之后从开始菜单启动 |
+| [`Vidless_0.1.2_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.2/Vidless_0.1.2_portable_windows_x64.zip) | **免安装版（绿色版）**；用 Windows 自带的解压或 7-Zip / WinRAR 解压到普通文件夹，再双击其中的 `Vidless_0.1.2_portable_windows_x64/Vidless_0.1.1_portable.exe`；不要直接在压缩包里双击 |
 
 ### Android 手机 / 平板（ARM64）
 
@@ -99,9 +98,16 @@ Windows 安装包未进行商业代码签名。下载后如遇 SmartScreen 或�
 
 > 安装包未使用商业代码签名：Windows 首次运行可能出现 SmartScreen 提示；Android 包使用开发签名证书。完整发布说明见 [`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)。Windows 安装器启动时要求 `%TEMP%` 可写；临时目录被拦截或磁盘已满时，请直接用免安装 ZIP，不必改动系统设置。
 
+## 0.1.2 更新摘要
+
+- **版本号升至 0.1.2（Windows build 1）**：这是新的小版本（仍未到 1.0），桌面端完整版本显示 `0.1.2.1`。Android 两版本次仍为 0.1.1 build 1，未重打包。
+- **托盘「桌面歌词」可以连续开关，菜单不再消失**：之前不是开关不生效，而是显示浮动歌词时抢了焦点，托盘把“自己弹出的歌词窗”误判成“用户点了别处”，立刻收起菜单。现在浮动歌词以不抢占前台的方式显示，自己的歌词窗也不会触发外部点击收起；关闭或开启后菜单原地保留，状态由主窗口真实状态回传（已开 / 已关 / 正在切换…）。点真正的外部窗口仍会正常收起托盘。
+- **托盘「设置」现在直达设置**：菜单以前发出了一个原生端没有接收的 `settings` 动作，所以点击没反应。现在显示并恢复主窗口（即使它在托盘里或已最小化）、关闭托盘，并清除搜索/详情/插件页面后把「设置」滚到眼前；不修改任何设置值。
+- **歌词名字差一个字也能找到并自动匹配**：《敕勒川》是视频上传者写的名，吴梦雪录音在 QQ 音乐/网易云的目录名是《敕勒歌》。现在优先用真实标题和歌手搜索；若不同拼写导致主查询没有合适结果，再自动用“歌名开头词干 + 歌手”（如「敕勒 吴梦雪」）补查一次。补查只负责召回，自动采用仍要求同一歌手且歌名近似/时长吻合，不会把同名的野孩子版、其他版本或随意时长的结果当成这首歌，也不会改写歌单标题。手动搜索同样汇总这次补查并按歌手、标题、时长排序；实测吴梦雪《敕勒歌》的 QQ/网易云同步歌词可被选中并显示。
+
 ## 0.1.1 更新摘要
 
-- **Windows 只保留两种下载**：安装版 `Vidless_0.1.1_x64-setup.exe` 与免安装 `Vidless_0.1.1_portable_windows_x64.zip`；免安装版解压后双击文件夹里唯一的 EXE 即可用，已停止提供 MSI 和单独的便携 EXE。
+- **Windows 只保留两种下载**：安装版 `Vidless_0.1.2_x64-setup.exe` 与免安装 `Vidless_0.1.2_portable_windows_x64.zip`；免安装版解压后双击文件夹里唯一的 EXE 即可用，已停止提供 MSI 和单独的便携 EXE。
 - Windows build 6（`0.1.1.6`）修复 PC 回归：曲目列表移除多余的「整理曲目」，只保留多选与排序；播放条与全屏歌词页删除重复的竖排「更换视频」按钮，统一从底部「更多播放操作」⋯ 选择「更换版本」；清晰文字和大触控区只用于安卓手机/车机，PC 恢复紧凑图标。歌词搜索现在剔除「官方港版KARAOKE」等上传标签，杨千嬅《旧地》会按真实歌名与歌手查找并显示歌词。
 - **Android 两版本次未重打包**：手机版与车机版仍为 build 1，APK 与校验值保持原样，不含本次 Windows PC 修复和共享的歌词查询修正；PC、手机、车机共用源码中已修正，待下次重新打包 Android 后生效。
 - 点未点亮的红心会先弹出统一的「喜欢这首歌」去向选择：仅喜欢、加入已有歌单或新建歌单并加入；PC、手机 / 平板、车机同一流程，已点亮的红心一键取消喜欢。

@@ -24,6 +24,8 @@ import {toTrack} from './collectionTrack'
 import type {Track} from '../domain/track'
 import {attachSupplementalLyrics, candidateLines} from '../domain/lrc'
 import {rankCatalogCandidates, rankLyricCandidates} from './musicMatchRanking'
+import {lyricQueryAliases} from '../domain/lyricQueryVariants'
+import {songQueries} from '../domain/songIdentity'
 import {lookupSongs} from './songLookup'
 
 export type DesktopCommandError = {code: string; message: string; retryable: boolean}
@@ -243,9 +245,15 @@ export async function searchLyrics(title: string, artist?: string, forceRefresh 
       return {items: found.candidates, warning: found.warning}
     },
     item => `${item.provider}:${item.id}`,
-    () => epoch === accountEpoch()
+    () => epoch === accountEpoch(),
+    // Manual lyric search also understands a shorter CJK title stem + artist
+    // as a recall query. Returned candidates are still ranked against the
+    // original inputs; the stem is a search aid, not a metadata rewrite.
+    lyricQueryAliases
   )
-  return {warning: result.warning, candidates: rankLyricCandidates(result.items, title, artist, 0, result.queries)}
+  // Stem aliases are recall-only. Rank results against the original title and
+  // orientations, never as if the shortened prefix were the desired song name.
+  return {warning: result.warning, candidates: rankLyricCandidates(result.items, title, artist, 0, songQueries({title, artist, source}))}
 }
 
 const lyricSupplements = new Map<string, Promise<LyricCandidate | null>>()

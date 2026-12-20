@@ -1,22 +1,22 @@
 {
-  "version": "0.1.1",
+  "version": "0.1.2",
   "platforms": [
     {
       "id": "windows",
       "status": "available",
-      "version": "0.1.1",
-      "build": 6,
-      "file": "Vidless_0.1.1_x64-setup.exe",
-      "size": 9705940,
-      "sha256": "7bab7fca2f3d5c61c25abd0a14f29a7dd911859787ba866cb99b5008c7c9c903",
+      "version": "0.1.2",
+      "build": 1,
+      "file": "Vidless_0.1.2_x64-setup.exe",
+      "size": 9701003,
+      "sha256": "88b099b063ccbd07dd18d059a34905ea56cd01e89d26cb46170a303b978e800b",
       "channels": [
         {
           "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.2/Vidless_0.1.2_x64-setup.exe"
         },
         {
           "id": "github-current",
-          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
+          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.2/Vidless_0.1.2_x64-setup.exe"
         }
       ]
     },
@@ -60,6 +60,18 @@
     }
   ],
   "updateNotes": [
+    {
+      "version": "0.1.2",
+      "builds": {
+        "windows": 1
+      },
+      "changes": [
+        {
+          "id": "tray-lyrics-and-fuzzy-title",
+          "text": "新版 0.1.2：托盘「桌面歌词」开关不再让菜单消失，可连续开启/关闭并能看到真实状态；「设置」从托盘可直接恢复窗口并打开设置。歌词搜索增强：《敕勒川》对应目录名《敕勒歌》时，主查询无合适结果会用歌名开头加歌手补查，同歌手、时长和近似标题均吻合的同步歌词可自动匹配，手动搜索也能选到。"
+        }
+      ]
+    },
     {
       "version": "0.1.1",
       "builds": {

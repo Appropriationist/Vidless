@@ -16,6 +16,3 @@ export type Action =
   | {action: 'playbackMode'}
   | {action: 'floatingLyrics'}
   | {action: 'settings'}
-
-/** Which face the panel renders. */
-export type TrayMode = 'card' | 'menu'

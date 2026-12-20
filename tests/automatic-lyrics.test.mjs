@@ -4,7 +4,7 @@ import {build} from 'esbuild'
 import {createRequire} from 'node:module'
 
 const compiled = await build({
-  stdin: {contents: "export * from './src/features/lyrics/automaticLyrics'; export { firstSongQuery, songQueries } from './src/domain/songIdentity'", resolveDir: process.cwd()},
+  stdin: {contents: "export * from './src/features/lyrics/automaticLyrics'; export { firstSongQuery, songQueries } from './src/domain/songIdentity'; export { lyricQueryAliases } from './src/domain/lyricQueryVariants'", resolveDir: process.cwd()},
   bundle: true,
   write: false,
   format: 'cjs',
@@ -323,4 +323,44 @@ test('same singer, one-character title difference and matching duration can be a
   // 两个字的歌名不能走这条路径。
   const short = {...track, title: '吴梦雪《芒种》', durationSeconds: 250}
   assert.equal(chooseAutomaticLyrics(short, [{...correct, trackName: '芒草', duration: 250}]), undefined)
+})
+
+test('the 敕勒川 / 敕勒歌 mismatch is accepted automatically from the real catalogue candidate', async () => {
+  const video = {id: 'bilibili:BV1UV411c7QS:1280452977', title: '推荐歌曲——吴梦雪版《敕勒川》——古诗里的生活依旧存在。', artist: '吴梦雪', durationSeconds: 314}
+  const correct = {provider: 'qq', id: 333976648, trackName: '敕勒歌', artistName: '吴梦雪', albumName: '敕勒歌', duration: 318, instrumental: false, syncedLyrics: '[00:01.00]敕勒川，阴山下'}
+  const asked = []
+  const found = await module.exports.lookupAutomaticLyrics(video, async query => {
+    asked.push(query)
+    return {candidates: [{...correct, artistName: '谭维维'}, {...correct, artistName: '野孩子', trackName: '敕勒川'}, correct]}
+  })
+  assert.deepEqual(asked, [{title: '敕勒川', artist: '吴梦雪'}])
+  assert.equal(found.candidate.id, 333976648)
+  assert.equal(found.candidate.syncedLyrics, correct.syncedLyrics)
+})
+
+test('when a title spelling gets no usable lyrics, a bounded stem + artist query falls back and still requires a safe match', async () => {
+  const video = {id: 'bilibili:BV1UV411c7QS:1280452977', title: '推荐歌曲——吴梦雪版《敕勒川》——古诗里的生活依旧存在。', artist: '吴梦雪', durationSeconds: 314}
+  assert.deepEqual(module.exports.lyricQueryAliases([{title: '敕勒川', artist: '吴梦雪'}]), [{title: '敕勒', artist: '吴梦雪'}])
+  const correct = {provider: 'qq', id: 333976648, trackName: '敕勒歌', artistName: '吴梦雪', albumName: '敕勒歌', duration: 318, instrumental: false, syncedLyrics: '[00:01.00]敕勒川，阴山下'}
+  let asked = []
+  const found = await module.exports.lookupAutomaticLyrics(video, async query => {
+    asked.push(query)
+    return query.title === '敕勒' ? {candidates: [correct]} : {candidates: []}
+  })
+  assert.deepEqual(asked, [{title: '敕勒川', artist: '吴梦雪'}, {title: '敕勒', artist: '吴梦雪'}])
+  assert.equal(found.candidate.id, 333976648)
+  // Recall alone never accepts a wrong singer, and a different-length recording
+  // is not accepted as an exact alternate title. (A wildly different duration
+  // can still be deliberately picked by the existing closest-tier fallback for
+  // the same artist; that policy is tested separately.)
+  for (const wrong of [{...correct, artistName: '谭维维'}, {...correct, duration: 450}]) {
+    const rejected = await module.exports.lookupAutomaticLyrics(video, async () => ({candidates: [wrong]}))
+    assert.equal(rejected.candidate, undefined)
+    assert.equal(rejected.unavailable, false)
+  }
+  // Alternates are only generated for one resolved, real multi-character CJK title.
+  assert.deepEqual(module.exports.lyricQueryAliases([{title: '红豆', artist: '王菲'}]), [])
+  assert.deepEqual(module.exports.lyricQueryAliases([{title: 'Lemon', artist: '米津玄師'}]), [])
+  assert.deepEqual(module.exports.lyricQueryAliases([{title: '敕勒川', artist: ''}]), [])
+  assert.deepEqual(module.exports.lyricQueryAliases([{title: '谭维维', artist: '小幸运'}, {title: '小幸运', artist: '谭维维'}]), [])
 })

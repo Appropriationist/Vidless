@@ -25,13 +25,27 @@ import {SettingsDisclosure} from './SettingsDisclosure'
 import {systemThemeSupported, useThemeStore} from '../../services/theme'
 import {ThemeSystemIcon} from '../../shared/ThemeSystemIcon'
 import {accents, useAccentStore} from '../../services/accent'
-import {useEffect, useState, type CSSProperties} from 'react'
+import {useEffect, useRef, useState, type CSSProperties} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {commandErrorMessage, inDesktopShell} from '../../services/desktopApi'
 import {chooseDownloadDirectory, getDownloadDirectory} from '../../services/settings'
 import {syncStatus} from '../../services/sync'
 
-export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSettings}: {readonly embedded?: boolean; readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void}) {
+export function SettingsView({embedded = false, settingsJump = 0, onOpenExtensions, onOpenPluginSettings}: {readonly embedded?: boolean; readonly settingsJump?: number; readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void}) {
+  const root = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!settingsJump) return
+    // Wait for the stage to become visible, then reveal the real settings
+    // section rather than the profile/statistics cards above it. Scrolling
+    // only (no programmatic heading focus) keeps the pointer/keyboard focus
+    // untouched and avoids a transient outline across the heading.
+    const frame = requestAnimationFrame(() => {
+      const element = root.current
+      if (!element) return
+      element.scrollIntoView?.({block: 'start'})
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [settingsJump])
   const runtimeAttention = useSyncAttention(state => state.library || state.statistics)
   const reveal = useSyncAttention(state => state.reveal)
   const themePreference = useThemeStore(state => state.preference),
@@ -63,7 +77,7 @@ export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSe
     }
   }
   return (
-    <section className="settings-view settings-organized">
+    <section ref={root} className="settings-view settings-organized" data-settings-jump={settingsJump || undefined}>
       {!embedded && (
         <header>
           <h2>设置</h2>

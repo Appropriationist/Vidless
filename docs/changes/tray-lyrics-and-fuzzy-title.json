@@ -1,0 +1,8 @@
+{
+  "kind": "fixed",
+  "platforms": [
+    "windows"
+  ],
+  "summary": "Windows 0.1.2：托盘桌面歌词可连续开关且菜单不再消失，托盘设置直达设置；歌词近名/异体目录名支持安全的词干回退搜索与自动匹配。",
+  "detail": "版本从 0.1.1 升至 0.1.2（Windows build 1，桌面完整显示 0.1.2.1）；Android 两版未重打包。tray_player.rs 的 Action 真正接收 Settings，原生恢复主窗口后隐藏托盘并向主页面发 tray-open-settings；App 清除搜索/收藏详情/内嵌页并把实际设置卡片滚到眼前（不主动修改键盘焦点）。Snapshot 新增 floatingLyrics/floatingBusy（serde default），主窗口 mediaSession 从 useFloatingLyrics 真实 store 立即同步 enabled/busy，替代托盘本地假状态；托盘进行中禁用防重复，显示已开/已关/正在切换…。根因是显示浮动歌词窗口会激活它，panel 的 Focused(false) 或 watch_outside_clicks 将自有窗口误当外部点击后隐藏。修复：浮动歌词保留 Tauri 原生 show/hide；Windows watcher 识别自有 floating-lyrics/floating-lyrics-unlock 为允许的原生活动，不隐藏托盘并调用 SetForegroundWindow 恢复已经打开的托盘自身为前台（不改歌词窗生命周期，原生 hide 能真正关闭）；其他窗口仍正常收起，非 Windows 保持原有焦点行为。Show/Settings 的 hide_panel 在 Windows 先置 PANEL_DISMISSED，watcher 观察到后强制保持隐藏并清除标记，show_panel 重新打开时清标记，修复延迟前台上报把已隐藏菜单重新恢复的残留。曾试验 SW_SHOWNOACTIVATE 但真实测试发现会绕过 Tauri 状态导致关闭时残留可见窗，故回退。新增 lyricQueryVariants：对唯一解析出的 3–12 汉字歌名且已知歌手，生成一个去掉末字的词干+歌手补查；手动 searchLyrics 通过 lookupSongs 的可选扩展查询召回，但排序只使用曲目原名/歌手；automaticLookup 仅在原名查询无法接受后尝试该补查，且补查结果仍用曲目真实标题走安全判定，不将截断词干当验证标题。新增 unsafe allowlist 记录 tray_player.rs SetForegroundWindow 自身弹窗的 FFI。验证：吴梦雪《敕勒川》真实缓存的 QQ id333976648《敕勒歌》同歌手时长为 318s vs 314s，可自动匹配并显示同步歌词；错误歌手或明显不同时长不被补查自动接受；原《旧地》等标题回归保持。"
+}

@@ -37,6 +37,8 @@ type Snapshot = {
   capturedAt: number
   theme: string
   playbackMode: string
+  floatingLyrics?: boolean
+  floatingBusy?: boolean
 }
 
 type Action = 'dismiss' | 'show' | 'quit' | 'previous' | 'toggle' | 'next'
@@ -49,7 +51,8 @@ export function TrayPlayer() {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [now, setNow] = useState(Date.now)
   const [volume, setVolumeState] = useState(0.7)
-  const [floatingLyrics, setFloatingLyrics] = useState(false)
+  const floatingLyrics = snapshot?.floatingLyrics ?? false
+  const floatingBusy = snapshot?.floatingBusy ?? false
   const root = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -141,7 +144,7 @@ export function TrayPlayer() {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [snapshot?.title, snapshot?.artist, snapshot?.coverUrl, volume, floatingLyrics, snapshot?.playbackMode])
+  }, [snapshot?.title, snapshot?.artist, snapshot?.coverUrl, volume, floatingLyrics, floatingBusy, snapshot?.playbackMode])
 
   const hasTrack = Boolean(snapshot?.id)
   const duration = hasTrack ? Math.max(0, snapshot?.duration ?? 0) : 0
@@ -180,8 +183,8 @@ export function TrayPlayer() {
       }}
       playbackMode={snapshot?.playbackMode ?? 'order'}
       floatingLyrics={floatingLyrics}
+      floatingBusy={floatingBusy}
       onFloatingLyrics={() => {
-        setFloatingLyrics(value => !value)
         void invoke('tray_player_action', {action: {action: 'floatingLyrics'}}).catch(() => undefined)
       }}
       onPlaybackMode={() => {

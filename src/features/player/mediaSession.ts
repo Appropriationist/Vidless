@@ -2,6 +2,7 @@ import {invoke, isTauri} from '@tauri-apps/api/core'
 import {listen} from '@tauri-apps/api/event'
 import {isMobile} from '../../services/platform'
 import {useThemeStore} from '../../services/theme'
+import {useFloatingLyrics} from '../../services/floatingLyrics'
 import {playbackClock, usePlayerStore} from './playerStore'
 
 export function connectMediaSession() {
@@ -106,6 +107,11 @@ function connectDesktopMedia() {
             : state.repeatMode === 'all'
               ? 'all'
               : 'order',
+        // Published from the same store that owns the real floating window.
+        // The tray used a local boolean, so it could say 已开 while the app
+        // said 已关 (or the reverse), and failed toggles looked successful.
+        floatingLyrics: useFloatingLyrics.getState().enabled,
+        floatingBusy: useFloatingLyrics.getState().busy,
         metadataChanged
       }
     }).catch(() => undefined)
@@ -141,12 +147,18 @@ function connectDesktopMedia() {
     }
   })
   const unsubscribeTheme = useThemeStore.subscribe(synchronize)
+  // A toggle can finish (or fail) without any playback field changing. Send
+  // the resulting state back to the tray immediately for honest feedback.
+  const unsubscribeFloating = useFloatingLyrics.subscribe((state, previous) => {
+    if (state.enabled !== previous.enabled || state.busy !== previous.busy) synchronize()
+  })
   synchronize()
   return () => {
     stopped = true
     clearTimeout(timer)
     unsubscribe()
     unsubscribeTheme()
+    unsubscribeFloating()
     void subscription.then(stop => stop?.())
   }
 }

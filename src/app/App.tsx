@@ -147,6 +147,7 @@ export function App() {
   // Wires the tray panel's controls to this window's player store. Installed
   // once for the lifetime of the app; the tray sends events, never state.
   useEffect(() => installTrayBridge(), [])
+  const [settingsJump, setSettingsJump] = useState(0)
   // The two tray actions that belong to the shell rather than the player: open
   // settings, and toggle the floating lyrics window.
   useEffect(() => {
@@ -158,7 +159,17 @@ export function App() {
         () => undefined
       )
     }
-    track(listen('tray-open-settings', () => setActiveNav('我的')))
+    track(
+      listen('tray-open-settings', () => {
+        // Direct destination even if the app was hidden, minimised or left in
+        // search/a collection/an embedded plugin: clear those layers, then ask
+        // the visible settings view to reveal its actual controls.
+        resetCollection()
+        setActiveNav('我的')
+        setLyricsOpen(false)
+        setSettingsJump(value => value + 1)
+      })
+    )
     track(
       listen('tray-toggle-floating-lyrics', () => {
         void setFloatingLyrics(!useFloatingLyrics.getState().enabled).catch(() => undefined)
@@ -1531,7 +1542,7 @@ export function App() {
               <CreatorsView followed onOpen={openCollection} onOpenFolder={openCreatorFolder} />
             </RetainedStagePage>
             <div className="stage-scroll" ref={settingsScroll} hidden={!settingsActive}>
-              {settingsRetained && <MyView onOpenExtensions={() => openExtensions()} onOpenPluginSettings={() => openExtensions('插件设置')} />}
+              {settingsRetained && <MyView settingsJump={settingsJump} onOpenExtensions={() => openExtensions()} onOpenPluginSettings={() => openExtensions('插件设置')} />}
             </div>
             {extensionsSelected && (
               <div className={pluginId ? 'stage-scroll plugin-detail-stage' : 'stage-scroll'} ref={pluginScroll} hidden={!extensionsActive}>

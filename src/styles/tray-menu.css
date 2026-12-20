@@ -117,6 +117,18 @@ html:root[data-aux-window="tray"] .tray-menu {
   color: var(--cyan);
 }
 
+.tray-menu-list button:disabled {
+  cursor: progress;
+}
+
+.tray-menu-list button:disabled:hover {
+  background: transparent;
+}
+
+.tray-menu-list button:disabled.active:hover {
+  background: transparent;
+}
+
 .tray-menu-list button > svg {
   color: var(--muted);
 }

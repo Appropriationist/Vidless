@@ -61,6 +61,7 @@ export function TrayMenu({
   volume,
   onVolume,
   floatingLyrics,
+  floatingBusy,
   onFloatingLyrics,
   playbackMode,
   onPlaybackMode,
@@ -75,6 +76,7 @@ export function TrayMenu({
   readonly volume: number
   readonly onVolume: (value: number) => void
   readonly floatingLyrics: boolean
+  readonly floatingBusy: boolean
   readonly onFloatingLyrics: () => void
   /** Current mode, so the row says what it is instead of cycling invisibly. */
   readonly playbackMode: string
@@ -154,10 +156,10 @@ export function TrayMenu({
           {/* The state is the point: a row that only cycles gives no feedback. */}
           <span className="tray-menu-state">{modeLabels[playbackMode] ?? '顺序播放'}</span>
         </button>
-        <button type="button" className={floatingLyrics ? 'active' : undefined} aria-pressed={floatingLyrics} onClick={onFloatingLyrics}>
+        <button type="button" className={floatingLyrics ? 'active' : undefined} aria-pressed={floatingLyrics} aria-busy={floatingBusy || undefined} disabled={floatingBusy} onClick={onFloatingLyrics}>
           <Sparkles size={16} />
           <span>桌面歌词</span>
-          <span className="tray-menu-state">{floatingLyrics ? '已开' : '已关'}</span>
+          <span className="tray-menu-state">{floatingBusy ? '正在切换…' : floatingLyrics ? '已开' : '已关'}</span>
         </button>
         <button type="button" onClick={() => send({action: 'settings'})}>
           <Settings size={16} />

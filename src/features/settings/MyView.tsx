@@ -1,9 +1,9 @@
-﻿import {useState} from 'react'
+import {useState} from 'react'
 import {ChartNoAxesColumn, ChevronRight} from '../../shared/icons'
 import {ListeningStatistics} from './ListeningStatistics'
 import {AccountControl} from '../account/AccountControl'
 import {SettingsView} from './SettingsView'
-export function MyView({onOpenExtensions, onOpenPluginSettings}: {readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void}) {
+export function MyView({settingsJump = 0, onOpenExtensions, onOpenPluginSettings}: {readonly settingsJump?: number; readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void}) {
   const [statisticsOpen, setStatisticsOpen] = useState(false)
   return (
     <section className="my-view">
@@ -19,7 +19,7 @@ export function MyView({onOpenExtensions, onOpenPluginSettings}: {readonly onOpe
         <ChevronRight size={18} />
       </button>
       {statisticsOpen && <ListeningStatistics onClose={() => setStatisticsOpen(false)} />}
-      <SettingsView embedded onOpenExtensions={onOpenExtensions} onOpenPluginSettings={onOpenPluginSettings} />
+<SettingsView embedded settingsJump={settingsJump} onOpenExtensions={onOpenExtensions} onOpenPluginSettings={onOpenPluginSettings} />
     </section>
   )
 }

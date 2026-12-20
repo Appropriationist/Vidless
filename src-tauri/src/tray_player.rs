@@ -102,9 +102,15 @@ pub struct Snapshot {
     /// active instead of cycling blindly.
     #[serde(default)]
     pub playback_mode: String,
+    /// The real desktop-lyrics state, not a second local toggle in the panel.
+    /// Missing values keep older callers compatible; the frontend publishes both.
+    #[serde(default)]
+    pub floating_lyrics: bool,
+    #[serde(default)]
+    pub floating_busy: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase", tag = "action")]
 pub enum Action {
     Dismiss,
@@ -117,6 +123,7 @@ pub enum Action {
     Volume { value: f64 },
     FloatingLyrics,
     PlaybackMode,
+    Settings,
 }
 
 /// Bring up the tray icon and the panel window.
@@ -316,15 +323,16 @@ fn perform(app: &AppHandle, action: Action) -> tauri::Result<()> {
             }
         }
         Action::Show => {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-            if let Some(panel) = app.get_webview_window(LABEL) {
-                let _ = panel.hide();
-            }
+            show_main_window(app);
+            hide_panel(app);
             emit_to_main(app, "tray-show-window", ());
+        }
+        Action::Settings => {
+            // Opening Settings is a request to use the app, not a hidden event
+            // sent to a window that may be minimised or in the tray.
+            show_main_window(app);
+            hide_panel(app);
+            emit_to_main(app, "tray-open-settings", ());
         }
         Action::Quit => app.exit(0),
         Action::Previous | Action::Toggle | Action::Next => {
@@ -342,6 +350,29 @@ fn perform(app: &AppHandle, action: Action) -> tauri::Result<()> {
     }
     Ok(())
 }
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+/// Explicitly dismiss the open panel for Show/Settings. Invalidate the
+/// outside-click watcher first: after hiding, Windows can still report this
+/// popup as foreground for one tick, and the watcher must never restore a
+/// hidden panel. show_panel clears the flag before showing it again.
+fn hide_panel(app: &AppHandle) {
+    #[cfg(target_os = "windows")]
+    PANEL_DISMISSED.store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Some(panel) = app.get_webview_window(LABEL) {
+        let _ = panel.hide();
+    }
+}
+
+#[cfg(target_os = "windows")]
+static PANEL_DISMISSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn emit_to_main(app: &AppHandle, event: &str, payload: impl Serialize + Clone) {
     if let Some(window) = app.get_webview_window("main") {
@@ -381,7 +412,14 @@ fn create_panel(app: &AppHandle) -> tauri::Result<()> {
     let handle = window.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::Focused(false) => {
+            // On Windows the panel has an outside-click watcher which can tell
+            // our own floating lyrics window from another application. Hiding
+            // immediately here would dismiss the menu as soon as its toggle
+            // shows (or activates) the floating window, preventing a second toggle.
+            #[cfg(not(target_os = "windows"))]
             let _ = handle.hide();
+            #[cfg(target_os = "windows")]
+            let _ = &handle;
         }
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
@@ -434,6 +472,8 @@ fn show_panel(app: &AppHandle, cursor: tauri::PhysicalPosition<f64>, rect: tauri
     */
     let height = ask_height(app).unwrap_or(PANEL_FALLBACK_HEIGHT);
     place(&panel, anchor, height)?;
+    #[cfg(target_os = "windows")]
+    PANEL_DISMISSED.store(false, std::sync::atomic::Ordering::SeqCst);
     panel.show()?;
     panel.set_focus()?;
     watch_outside_clicks(app);
@@ -496,6 +536,10 @@ fn watch_outside_clicks(app: &AppHandle) {
                 WATCHING.store(false, Ordering::SeqCst);
                 break;
             }
+            if PANEL_DISMISSED.swap(false, Ordering::SeqCst) {
+                let _ = panel.hide();
+                continue;
+            }
             // The panel is always-on-top, so when it is open it is normally the
             // foreground window. Anything else means the user moved on.
             let Ok(foreground) = native_foreground_hwnd() else {
@@ -503,11 +547,44 @@ fn watch_outside_clicks(app: &AppHandle) {
             };
             if let Ok(ours) = panel.hwnd() {
                 if foreground.0 != ours.0 {
-                    let _ = panel.hide();
+                    // Showing the floating lyrics can hand foreground to that
+                    // own WebView. It is part of this popup's action, not a
+                    // click outside it; keep the menu open for repeated toggles.
+                    if !is_own_floating_window(&app, foreground) {
+                        PANEL_DISMISSED.store(true, Ordering::SeqCst);
+                        let _ = panel.hide();
+                    } else {
+                        keep_panel_foreground(&panel);
+                    }
                 }
             }
         }
     });
+}
+
+#[cfg(target_os = "windows")]
+fn is_own_floating_window(app: &AppHandle, foreground: windows::Win32::Foundation::HWND) -> bool {
+    ["floating-lyrics", "floating-lyrics-unlock"]
+        .iter()
+        .filter_map(|label| app.get_webview_window(label))
+        .filter_map(|window| window.hwnd().ok())
+        .any(|handle| handle.0 == foreground.0)
+}
+
+/// After an own-window transfer the panel may no longer be the foreground
+/// window. Without restoring it, the same watcher would hide it on its next
+/// tick even though the foreground is still the floating lyrics we just
+/// allowed. This calls SetForegroundWindow only; visibility stays owned by
+/// Tauri's show/hide, which SW_SHOWNOACTIVATE in floating_lyrics bypassed.
+#[cfg(target_os = "windows")]
+fn keep_panel_foreground(panel: &WebviewWindow) {
+    if let Ok(handle) = panel.hwnd() {
+        unsafe {
+            let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(
+                windows::Win32::Foundation::HWND(handle.0),
+            );
+        }
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -527,6 +604,18 @@ fn watch_outside_clicks(_app: &AppHandle) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tray_settings_action_deserializes_and_snapshot_has_real_floating_state() {
+        let action: Action = serde_json::from_str(r#"{"action":"settings"}"#).unwrap();
+        assert!(matches!(action, Action::Settings));
+        let snapshot = Snapshot::default();
+        assert!(!snapshot.floating_lyrics);
+        assert!(!snapshot.floating_busy);
+        // Existing snapshots from an older frontend still deserialize.
+        let old: Snapshot = serde_json::from_str(r#"{"title":"legacy"}"#).unwrap();
+        assert!(!old.floating_lyrics);
+    }
 
     #[test]
     fn only_the_right_button_opens_the_panel() {

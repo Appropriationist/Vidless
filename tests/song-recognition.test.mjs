@@ -193,3 +193,25 @@ test('official markers and numbered prefixes keep the same matches without neste
   assert.equal(api.firstSongQuery({title: 'P1 红豆'}).title, 'P1 红豆')
   assert.ok(api.coreSongTitle('【' + 'official '.repeat(3000) + 'mv】x').endsWith('x'))
 })
+
+test('manual lyric search also broadens 吴梦雪《敕勒川》 and ranks the same singer’s 敕勒歌 first', async () => {
+  const correct = {...lyric('敕勒歌', '吴梦雪', 'qq', 333976648), duration: 318, syncedLyrics: '[00:01.00]敕勒川，阴山下'}
+  const sameTitleOtherSinger = {...lyric('敕勒川', '野孩子', 'netease', 570332048), duration: 314.271, syncedLyrics: '[00:01.00]敕勒川'}
+  const calls = []
+  globalThis.songIpc = async (command, args) => {
+    assert.equal(command, 'lyrics_search')
+    calls.push({title: args.title, artist: args.artist})
+    // Simulate the reported case: the original spelling alone only finds the
+    // homonymous folk song; the shorter title prefix reaches the alternate listing.
+    return {candidates: args.title === '敕勒' ? [correct] : [sameTitleOtherSinger]}
+  }
+  const result = await api.searchLyrics('敕勒川', '吴梦雪')
+  assert.deepEqual(calls, [
+    {title: '敕勒川', artist: '吴梦雪'},
+    {title: '敕勒', artist: '吴梦雪'}
+  ])
+  assert.equal(result.candidates.length, 2)
+  assert.equal(result.candidates[0].trackName, '敕勒歌')
+  assert.equal(result.candidates[0].artistName, '吴梦雪')
+  assert.equal(result.candidates[0].provider, 'qq')
+})
