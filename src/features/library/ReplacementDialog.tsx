@@ -36,7 +36,7 @@ export type SessionReplacementProps = {sessionOnly: true; currentTrack: Track; o
 
 export function ReplacementDialog(props: ReplacementProps | PlaylistReplacementProps | SessionReplacementProps) {
   return (
-    <CollectionDialog title="更换视频" mobileSheet className="import-match-dialog replacement-dialog" onClose={props.onClose}>
+    <CollectionDialog title="更换版本" mobileSheet className="import-match-dialog replacement-dialog" onClose={props.onClose}>
       <ReplacementSearch {...props} />
     </CollectionDialog>
   )
@@ -195,7 +195,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
         }
         setTarget(latest)
         setWriteSession(snapshot.session)
-        if (latest.revision !== target.revision) setError('这首歌的选择已更新，请重新选择视频')
+        if (latest.revision !== target.revision) setError('这首歌的选择已更新，请重新选择版本')
       } catch {
         /* Keep the original write error and the old binding intact. */
       }
@@ -233,12 +233,12 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
       const choices = await resolveReplacementVideo(item.bvid, controller.signal)
       if (!valid(ticket, epoch, controller.signal)) return
       if (!choices.length) {
-        setError('这个视频暂时没有可用的分 P')
+        setError('这个版本暂时没有可用的分 P')
         return
       }
       if (choices.length === 1) {
         if (listen) await preview(choices[0])
-        else if (choices[0].track.id === currentTrackId) setNotice('已在使用这个视频')
+        else if (choices[0].track.id === currentTrackId) setNotice('已在使用这个版本')
         else await applyChoice(choices[0])
       } else setParts(choices)
     } catch (cause) {
@@ -259,7 +259,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
           </span>
           {currentTrack && currentTrack.id === currentTrackId && (
             <span className="import-match-current" title={currentTrack.videoTitle || currentTrack.title}>
-              当前视频：{currentTrack.videoTitle || currentTrack.title}
+              当前版本：{currentTrack.videoTitle || currentTrack.title}
             </span>
           )}
         </div>
@@ -273,7 +273,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
         }}
       >
         <Search size={19} aria-hidden="true" />
-        <input data-dialog-autofocus data-primary-focus data-focus="replacement-search" aria-label="搜索替换视频" placeholder="搜索视频，或粘贴 BV / 链接" value={keyword} disabled={saving || removed} onChange={event => setKeyword(event.target.value)} />
+        <input data-dialog-autofocus data-primary-focus data-focus="replacement-search" aria-label="搜索歌曲或版本" placeholder="搜索歌名、歌手或版本，或粘贴 BV / 链接" value={keyword} disabled={saving || removed} onChange={event => setKeyword(event.target.value)} />
         {keyword && (
           <button type="button" className="import-match-clear" aria-label="清空搜索" disabled={saving} onClick={() => setKeyword('')}>
             <X size={15} />
@@ -283,6 +283,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
           {busy && page === 0 ? <LoaderCircle size={17} className="spin" /> : '搜索'}
         </button>
       </form>
+      <p className="import-match-explain">没有找到想听的？在下方重新搜索歌曲名或粘贴 BV 链接，选择要使用的录音 / 视频版本。</p>
       {error && (
         <p className="import-match-error" role="alert">
           {error}
@@ -295,7 +296,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
       )}
       {'sessionOnly' in props && (
         <p className="import-match-notice" role="note">
-          仅本次播放：更换不会写入歌单或「我喜欢」，下次从列表播放仍使用原视频。
+          说明：更换的是这首歌采用哪个录音 / 视频版本。仅本次播放：不会写入歌单或「我喜欢」，下次从列表播放仍使用原来的版本。
         </p>
       )}
       {duplicate && (
@@ -332,7 +333,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
                   <span>{formatDuration(item.durationSeconds)}</span>
                 </span>
               </div>
-              <button data-primary-focus data-focus={`replacement-use-${item.bvid}`} className="import-match-use" disabled={saving || removed || Boolean(resolving)} onClick={() => void resolve(item)} aria-label={`选择视频 ${item.title}`}>
+              <button data-primary-focus data-focus={`replacement-use-${item.bvid}`} className="import-match-use" disabled={saving || removed || Boolean(resolving)} onClick={() => void resolve(item)} aria-label={`选择版本 ${item.title}`}>
                 {resolving === item.bvid ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
                 <span>选择</span>
               </button>
@@ -359,7 +360,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
             )}
           </article>
         ))}
-        {!busy && !error && !results.length && <p className="import-match-empty">没有找到视频，试试其他关键词。</p>}
+        {!busy && !error && !results.length && <p className="import-match-empty">没有找到版本，试试其他关键词。</p>}
         {busy && (
           <p className="import-match-loading" role="status">
             <LoaderCircle size={18} className="spin" />

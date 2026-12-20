@@ -545,7 +545,7 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
                               </small>
                             </div>
                             {<span className={`import-result-status status-${row.status}`}>{row.status === 'saved' ? '已导入' : row.status === 'matched' ? '已匹配' : row.status === 'missing' ? '未匹配' : row.entry ? '播放时匹配' : '等待'}</span>}
-                            <button className="import-edit-choice" disabled={!row.entry || !job.session} onClick={() => setReplacement(row.entry)} title="查找或更换视频">
+                            <button className="import-edit-choice" disabled={!row.entry || !job.session} onClick={() => setReplacement(row.entry)} title="查找或更换版本">
                               <Search size={13} />
                               <span>{row.status === 'missing' ? '查找' : '更换'}</span>
                             </button>

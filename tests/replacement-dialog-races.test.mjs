@@ -137,7 +137,7 @@ test('manual results remain visible even when unrelated to the original song, an
     query = value
     return {items: [item], page: 1, pageSize: 20, total: 1}
   }
-  h.get('搜索替换视频').props.onChange({target: {value: '完全不同的搜索词'}})
+  h.get('搜索歌曲或版本').props.onChange({target: {value: '完全不同的搜索词'}})
   h.render()
   await h.search()
   h.render()
@@ -156,11 +156,11 @@ test('a stale binding refreshes its canonical revision before allowing another s
     return {session: 'test', entries: [{...row, trackId: choice.track.id}]}
   }
   globalThis.panelApi.load = async () => ({session: 'test', entries: [{...entry, revision: '2'}]})
-  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   h.render()
   assert.ok(h.text().includes('这首歌的选择已更新'))
-  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   h.render()
   assert.deepEqual(versions, ['1', '2'])
@@ -177,7 +177,7 @@ test('switching entry while a write is pending discards the old success callback
     new Promise(resolve => {
       finish = resolve
     })
-  const pending = h.get(`选择视频 ${item.title}`).props.onClick()
+  const pending = h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   assert.equal(typeof finish, 'function')
   h.render({entry: {...entry, entryId: 'two', song: {...entry.song, title: 'NEXT_SONG'}}})
@@ -200,7 +200,7 @@ test('late preview failures after a new search cannot overwrite the new panel st
     })
   const pending = h.get(`试听 ${item.title}`).props.onClick()
   await tick()
-  h.get('搜索替换视频').props.onChange({target: {value: '新查询'}})
+  h.get('搜索歌曲或版本').props.onChange({target: {value: '新查询'}})
   h.render()
   await h.search()
   h.render()
@@ -222,7 +222,7 @@ test('account ABA invalidates late write failures and does not refresh canonical
     loads++
     return {session: 'test', entries: [entry]}
   }
-  const pending = h.get(`选择视频 ${item.title}`).props.onClick()
+  const pending = h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   globalThis.panelEpoch = 2
   fail(Error('OLD_ACCOUNT_WRITE'))
@@ -248,7 +248,7 @@ test('ordinary playlist replacement waits for an explicit choice when the target
     calls.push(args)
     return args[3] === true
   }
-  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   h.render()
   assert.match(h.text(), /要保留哪个位置/)
@@ -270,7 +270,7 @@ test('favorites replacement clears the old heart and sets the new heart after sa
   const h = await ready({entry: undefined, playlistId: 'system:favorites', currentTrack})
   globalThis.panelApi.replace = async () => true
   globalThis.panelApi.updateFavorites = changes => updates.push(...changes)
-  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   assert.deepEqual(updates, [
     [currentTrack.id, false],
@@ -290,7 +290,7 @@ test('ordinary playlist replacement refreshes the player queue and current track
   })
   globalThis.panelApi.replace = async () => true
   globalThis.panelApi.refreshPlaylist = (...args) => calls.push(args)
-  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   assert.equal(calls.length, 2)
   assert.equal(calls[0][0], currentTrack)
@@ -315,7 +315,7 @@ test('a song outside every editable playlist replaces only the current playback'
   globalThis.panelApi.refreshPlaylist = (...args) => calls.push(args)
   h.render()
   assert.match(h.text(), /仅本次播放/)
-  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await h.get(`选择版本 ${item.title}`).props.onClick()
   await tick()
   assert.equal(saved, 1)
   assert.equal(calls.length, 1)

@@ -13,7 +13,7 @@ import {setImportedPlaybackResolver, type ImportedPlaybackOutcome} from './impor
 
 const rateLimitMessage = (error: unknown, now = Date.now()) => {
   const pause = biliRequestPause(error)
-  return pause ? biliPauseMessage(pause, now) : 'B 站暂时限制了搜索，请稍后重试或更换视频'
+  return pause ? biliPauseMessage(pause, now) : 'B 站暂时限制了搜索，请稍后重试或更换版本'
 }
 
 async function boundOutcome(entry: ImportedEntry, valid: () => boolean): Promise<ImportedPlaybackOutcome> {
@@ -46,8 +46,8 @@ async function resolveTrack(entry: ImportedEntry, signal: AbortSignal): Promise<
     let choice
     const cached = prefetchedImportMatch(current)
     if (cached?.missing) {
-      setImportResolutionFailure(current.entryId, '没有找到匹配的视频，可点击更换视频')
-      return {kind: 'unmatched', entry: current, message: '没有找到匹配的视频，请更换视频'}
+      setImportResolutionFailure(current.entryId, '没有找到匹配的版本，可点击更换版本')
+      return {kind: 'unmatched', entry: current, message: '没有找到匹配的版本，请更换版本'}
     }
     if (cached?.choice) choice = cached.choice
     if (!choice) {
@@ -60,8 +60,8 @@ async function resolveTrack(entry: ImportedEntry, signal: AbortSignal): Promise<
       }
     }
     if (!choice) {
-      setImportResolutionFailure(current.entryId, '没有找到匹配的视频，可点击更换视频')
-      return {kind: 'unmatched', entry: current, message: '没有找到匹配的视频，请更换视频'}
+      setImportResolutionFailure(current.entryId, '没有找到匹配的版本，可点击更换版本')
+      return {kind: 'unmatched', entry: current, message: '没有找到匹配的版本，请更换版本'}
     }
 
     snapshot = await loadImportedEntries(entry.playlistId)
@@ -92,14 +92,14 @@ async function resolveTrack(entry: ImportedEntry, signal: AbortSignal): Promise<
         setImportResolutionFailure(entry.entryId, message)
         return {kind: 'unmatched', entry: after, message}
       }
-      const message = commandErrorMessage(error, '暂时无法保存匹配结果，请重试或更换视频')
+      const message = commandErrorMessage(error, '暂时无法保存匹配结果，请重试或更换版本')
       setImportResolutionFailure(entry.entryId, message)
       return {kind: 'unmatched', entry: after, message}
     }
   } catch (error) {
     if (!valid()) return {kind: 'cancelled'}
     const limited = isImportRateLimit(error) || biliRequestPause(error)
-    const message = limited ? rateLimitMessage(error) : commandErrorMessage(error, '暂时无法匹配这首歌，请重试或更换视频')
+    const message = limited ? rateLimitMessage(error) : commandErrorMessage(error, '暂时无法匹配这首歌，请重试或更换版本')
     setImportResolutionFailure(entry.entryId, message)
     return {kind: 'unmatched', entry, message}
   }

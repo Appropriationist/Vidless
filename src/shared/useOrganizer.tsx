@@ -211,7 +211,7 @@ export function useOrganizer(items: OrganizeItem[], label: string, options: {sav
           }}
         >
           <GripVertical size={18} />
-          <span className="order-drag-label">拖动</span>
+          <span className="order-drag-label organizer-text">拖动</span>
         </button>
       )
     },
@@ -221,11 +221,11 @@ export function useOrganizer(items: OrganizeItem[], label: string, options: {sav
           <>
             <button type="button" title="取消整理" aria-label="取消整理" disabled={busy} onClick={cancel}>
               <X size={17} />
-              <span>取消</span>
+              <span className="organizer-text">取消</span>
             </button>
             <button type="button" className="organizer-done" title="完成整理" aria-label="完成整理" disabled={busy} onClick={() => void finish()}>
               {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
-              <span>{busy ? '保存中' : '完成'}</span>
+              <span className="organizer-text">{busy ? '保存中' : '完成'}</span>
             </button>
           </>
         ) : (

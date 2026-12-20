@@ -220,7 +220,7 @@ export function LargeTrackActions({
                 }}
               >
                 <RefreshCw />
-                更换视频
+                更换版本
               </button>
             )}
             {visibilityScope && <HideAction track={track} scope={visibilityScope} rules={visibilityRules} onDone={onClose} />}

@@ -279,7 +279,7 @@ export function TrackActionsHost() {
                 }}
               >
                 <RefreshCw size={15} />
-                更换视频
+                更换版本
               </button>
             )}
             <button

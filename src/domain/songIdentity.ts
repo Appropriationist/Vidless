@@ -81,7 +81,7 @@ function replaceTitleLabels(text: string, opening: string, closing: string, repl
 }
 
 export function coreSongTitle(text: string): string {
-  return replaceTitleLabels(readableSongText(text), '（(【[', '）)】]', (whole, label) => (Object.values(editions).some(pattern => pattern.test(label)) || contextTitleLabel.test(label) || /(?:^(?:official\s*|)(?:mv|audio|lyrics?|video))|(?:官方|无损|音质|字幕|\b[248]k\b)/iu.test(label) ? ' ' : whole))
+  return replaceTitleLabels(readableSongText(text), '（(【[', '）)】]', (whole, label) => (Object.values(editions).some(pattern => pattern.test(label)) || contextTitleLabel.test(label) || isContextDescription(label) || /(?:^(?:official\s*|)(?:mv|audio|lyrics?|video))|(?:官方|无损|音质|字幕|\b[248]k\b)/iu.test(label) ? ' ' : whole))
     .replace(/(?:\b(?:live|remix|instrumental|karaoke|cover|sped[ -]?up|slowed)\b|现场版|演唱会版|伴奏版|翻唱版|加速版|降速版)/giu, ' ')
     .trim()
 }
@@ -169,7 +169,28 @@ const numberedTitle = (text: string) =>
 // Only remove presentation labels. Brackets can also contain the actual song name.
 const presentationA = /^(?:私藏馆|音乐分享|音乐推荐|每日一歌|每日推荐|经典老歌|高音质|无损音质|无损|HiRes)[\s\p{P}\p{N}A-Z]*$/iu
 const presentationB = /^(?:Hi-Res|[48]K|高清|歌词版|纯享版|完整版|中字|中英字幕|双语字幕|MV|官方音源)[\s\p{P}\p{N}A-Z]*$/iu
+// Uploaders decorate titles with where the copy came from. These labels must
+// never be sent as the song name to lyric search: "官方港版KARAOKE" is a tag
+// on a 杨千嬅 video, while the song is the part after the artist dash. This
+// classifies a whole bracket/label, never substrings of a song title.
+const noiseOnlyLabel = /^(?:[\s\p{P}]|(?:4|8)K|60(?:FPS|P)|1080P|\d+kHz|\d+bit|无损(?:音质)?|高音质|高解析|臻享|蓝光|超清|高清|修复|官方|完整版|纯享|动态歌词|滚动歌词|歌词版|中文字幕|中英字幕|双语字幕|中字|TVB|ATV|港版|台版|播出版?|KTV|Karaoke|卡拉\s*OK|正版授权|授权|补档|立体声|Hi[—-]?Res|HiRes|AAC|FLAC|MV|加州红)+$/iu
+const contextDescription = /(?:主题曲|片尾曲|片头曲|插曲|推广曲|宣传曲|影视剧|电视剧|电影《|动画《|游戏《)/u
 const isPresentation = (text: string) => presentationA.test(text) || presentationB.test(text)
+const isUploaderTagLabel = (text: string) => {
+  const label = text.trim()
+  if (!label || /[《》]/.test(label)) return false
+  // Do not remove a label that carries a real version distinction such as
+  // (Live), (Remix) or (Acoustic). "Official Hong Kong KARAOKE" is an upload
+  // label, not a request to retrieve an instrumental-only lyric result.
+  if (Object.keys(editions).some(key => key !== 'instrumental' && editions[key as SongEdition].test(label))) return false
+  // The label text passed to cleanLabels has already lost its brackets. Every
+  // remaining token must be a known upload/quality word (and separators), so a
+  // song name that merely mentions 官方/MV/HD is never discarded. "Live" and
+  // other real versions are protected by the edition check above.
+  return isPresentation(label) || noiseOnlyLabel.test(label)
+}
+const isContextDescription = (text: string) => contextDescription.test(text) && !/[“”"「」『』]/.test(text)
+const isPresentationLabel = (text: string) => isUploaderTagLabel(text) || isContextDescription(text)
 /**
  * A bracket that says where a recording came from or which commercial edition
  * it is, rather than being part of the song's name. Catalog titles carry these
@@ -189,7 +210,11 @@ const cleanLabels = (text: string) =>
         an empty string.
       */
       if (!label.trim()) return ''
-      return isPresentation(label) && !versionSuffix(label) ? '' : all
+      return isPresentationLabel(label) && !versionSuffix(label) ? '' : all
+    })
+    .replace(/「([^「」]*)」|『([^『』]*)』|“([^“”]*)”/g, (all: string, a?: string, b?: string, c?: string) => {
+      const label = a || b || c || ''
+      return isUploaderTagLabel(label) ? '' : all
     })
     /*
       Remove a dangling bracket and the label it was meant to wrap.
@@ -271,18 +296,57 @@ function trailingEdition(value: string): {head: string; label: string} | undefin
   return {head: value.slice(0, start).trim(), label}
 }
 
+const leadingUploadNoise = /^(?:(?:TVB|ATV)版?\s*(?:MV)?|官方\s*(?:MV|音频|视频|音源|KTV|卡拉\s*OK|完整版|高清版)|港乐推荐|MV|HD|4K|蓝光|高清)[\s｜|/／·:：,\-—–]*/iu
+const trailingUploadNoise = /(?:[\s（(【\[|-]+)(?:official\s*)?(?:MV|官方完整版|官方MV|官方版|完整版|高清|HD|4K60P|4K|5\.1|立体声|动态歌词|滚动歌词|歌词纯享版?|纯享版|歌词版|TVB版?|播出版)(?:[)）】]*)[\s）)】]*$/iu
+/** Remove only upload/quality decorations from one title fragment. */
+function cleanLyricTitle(text: string) {
+  let value = cleanLabels(numberedTitle(decodeSongText(text)))
+  for (let i = 0; i < 3; i++) {
+    const next = value.replace(leadingUploadNoise, '').replace(trailingUploadNoise, '').trim()
+    if (next === value) break
+    value = next
+  }
+  return trimEdges(value)
+}
+/**
+ * Channel names often prefix the artist in brackets: "【楊千嬅】火鳥",
+ * "【苏运莹】时候". With a known artist, that bracket is a credit not a song
+ * title; strip only a leading bracket that exactly names the performer.
+ */
+function stripArtistBracket(text: string, artist: string) {
+  const lead = /^[【\[]([^】\]]{1,24})[】\]]\s*(.*)$/u.exec(text)
+  if (!lead || !artist || songTextIdentity(lead[1]) !== songTextIdentity(artist)) return text
+  const rest = lead[2].trim()
+  return rest || text
+}
+
 export function songQueries(track: SongQueryInput): SongQuery[] {
-  const title = cleanLabels(numberedTitle(decodeSongText(track.title)))
+  // Decode and strip uploader decorations for quote and dash parsing. The raw
+  // title is never persisted or shown; this only feeds lookups.
   const artist = metadataArtist(track)
+  const title = stripArtistBracket(cleanLyricTitle(track.title), artist)
   const queries: SongQuery[] = []
   const add = (song: string, singer = artist) => {
     const next = {title: trimEdges(song), artist: singer}
     if (next.title && !queries.some(q => songTitleIdentity(q.title) === songTitleIdentity(next.title) && songTextIdentity(q.artist) === songTextIdentity(next.artist))) queries.push(next)
   }
 
-  // Require exactly one quoted song: medleys and multi-song compilations must
-  // not silently receive the lyrics of just their first song.
-  const quotes = [...title.matchAll(/《([^《》]+)》|「([^「」]+)」|『([^『』]+)』|“([^“”]+)”|"([^"\n]+)"/g)]
+  // 《》 always marks a song title. Other quotation marks can be an uploader
+  // tag ("「官方港版KARAOKE」"), a lyric excerpt (“不敢回看…”) or rarely a
+  // song title (陈奕迅「十年」). Prefer book-title quotes when present and
+  // ignore decorative quotes in that case. Two or more 《》 songs remain a
+  // medley so we never silently fetch lyrics for just the first song.
+  // A 《work》 immediately preceded by a media context ("广播剧《…》推广曲",
+  // "电视剧《…》主题曲") names the show, not the song being played.
+  const contextQuoteLead = /(?:广播剧|廣播劇|电视剧|電視劇|电影|電影|动画|動畫|网剧|網劇|插曲|主题曲|主題曲|推广曲|推廣曲|宣传曲|宣傳曲|片尾曲|片头曲)$/u
+  const bookQuotes = [...title.matchAll(/《([^《》]+)》/g)].filter(match => !contextQuoteLead.test(title.slice(Math.max(0, match.index - 8), match.index).replace(/\s+/g, '')))
+  const otherQuotes = [...title.matchAll(/「([^「」]+)」|『([^『』]+)』|“([^“”]+)”|"([^"\n]+)"/g)]
+  const quotes = bookQuotes.length
+    ? bookQuotes
+    : otherQuotes.filter(match => {
+        const body = (match[1] || match[2] || match[3] || match[4] || '').trim()
+        return body.length <= 24 && !/[。！？!?]/u.test(body) && !isUploaderTagLabel(body)
+      })
   /*
     A quoted title with no closing mark.
 
@@ -303,24 +367,26 @@ export function songQueries(track: SongQueryInput): SongQuery[] {
       const before = title.slice(0, open.index)
       const artist = artistNearSong(before)
       if (split && !artist) {
-        add(trimEdges(split[1]), trimEdges(split[2]))
+        add(cleanLyricTitle(split[1]), cleanLyricTitle(split[2]))
         return queries
       }
       if (split && artist) {
         // The artist is already known, so the longer half is the song title.
-        add(trimEdges(body), artist)
+        add(cleanLyricTitle(body), artist)
         return queries
       }
-      add(trimEdges(body), artist)
+      add(cleanLyricTitle(body), artist)
       return queries
     }
   }
   if (quotes.length === 1) {
     const match = quotes[0]
-    const song = (match[1] || match[2] || match[3] || match[4] || match[5]).trim()
+    const song = cleanLyricTitle((match[1] || match[2] || match[3] || match[4] || match[5]).trim())
     const before = title.slice(0, match.index)
     const after = title.slice(match.index + match[0].length)
-    const afterArtist = /^\s*(?:[-—–:：]|原唱[:：]?|演唱[:：]?)\s*(\S.*)$/.exec(after)
+    // "《红豆》- 王菲" has the artist after the dash. Stop before a lyric
+    // excerpt or caption so a whole sentence is never treated as an artist.
+    const afterArtist = /^\s*(?:[-—–:：]|原唱[:：]?|演唱[:：]?)\s*([^,，。；;|｜“”"'!?！？]{1,40})/.exec(after)
     const inferredArtist = artistNearSong(before) || (afterArtist ? artistNearSong(afterArtist[1]) : '')
     // Version information outside the quotes must not disappear during cleanup.
     add(song + versionSuffix(before + ' ' + after, song), artist || inferredArtist)
@@ -328,9 +394,27 @@ export function songQueries(track: SongQueryInput): SongQuery[] {
   }
   if (quotes.length > 1) return [{title, artist}]
 
-  const cleaned = trimEdges(stripListeningPrefix(title))
-  // A separator is ambiguous: both “song - singer” and “singer - song” occur.
+  let cleaned = trimEdges(stripListeningPrefix(title))
+  // A separator is ambiguous: both "song - singer" and "singer - song" occur.
+  // Keep the hyphenated caption for the artist-aware pair parser below.
   const pair = /^(.{1,80}?)\s*[-–—]\s*(.{1,80})$/.exec(cleaned)
+  if (!pair) {
+    // Uploader captions often trail after a run of spaces without a dash:
+    // "寒舍_杨千嬅   忘掉他…". Drop the CJK caption, then recognise the common
+    // "歌名_歌手" layout if it names the artist we already have.
+    const spacedCaption = /\s{2,}/.exec(cleaned)
+    if (spacedCaption) {
+      const head = cleaned.slice(0, spacedCaption.index).trim()
+      const tail = cleaned.slice(spacedCaption.index).trim()
+      if (head && [...tail].length >= 4 && !songEditions(tail).size && /[\u3400-\u9fff]/u.test(tail)) cleaned = head
+    }
+    const artistIdentityForPlain = songTextIdentity(artist)
+    const underscored = artistIdentityForPlain ? /^(.{1,60}?)[_＿](.{1,40})$/.exec(cleaned) : null
+    if (underscored && songTextIdentity(underscored[2]) === artistIdentityForPlain) {
+      add(cleanLyricTitle(underscored[1]), artist)
+      return queries
+    }
+  }
   if (pair) {
     // A long dash ("——") leaves another dash on one side; it separates the
     // halves, it is not part of either name.

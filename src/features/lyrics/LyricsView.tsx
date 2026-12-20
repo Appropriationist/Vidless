@@ -931,7 +931,7 @@ export function LyricsView({open = true, duplicatePreview, chapters, fullscreenR
                       }}
                     >
                       <RefreshCw size={18} />
-                      <span>更换视频</span>
+                      <span>更换版本</span>
                     </button>
                   )}
                   {compact && (

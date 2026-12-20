@@ -990,12 +990,6 @@ export function App() {
               // nobody knew what they were hearing.
               <QualityPicker track={current} onChanged={reloadCurrentAudioSource} />
             )}
-            {current && current.source.provider === 'bilibili' && (
-              <button type="button" className="dock-replace-video" aria-label="更换当前视频" onClick={() => setReplacingCurrent(current)}>
-                <RefreshCw size={16} />
-                <span>更换视频</span>
-              </button>
-            )}
             <Volume2 size={18} />
             <RangeControl data-playback-space-range aria-label="音量" min="0" max="1" step="0.01" value={volume} onChange={event => setVolume(Number(event.target.value))} />
             {!isMobile && current && <ExtensionCommands placement="player.toolbar" getSelection={() => ({tracks: [current]})} />}
@@ -1005,13 +999,17 @@ export function App() {
                   <>
                     <button
                       role="menuitem"
+                      className="dock-replace-version"
                       onClick={() => {
                         close()
                         setReplacingCurrent(current)
                       }}
                     >
                       <RefreshCw size={16} />
-                      更换视频
+                      <span>
+                        <strong>更换版本</strong>
+                        <small>换一个录音或上传版本，比如现场、伴奏或另一个视频</small>
+                      </span>
                     </button>
                   </>
                 )}

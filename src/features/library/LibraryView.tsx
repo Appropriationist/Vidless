@@ -14,7 +14,7 @@ import {Heart, Library, ListPlus, Play, Search} from '../../shared/icons'
 import {beginFavorite, confirmLiked, useFavoriteIntent} from './favoriteIntent'
 import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react'
 import type {Track} from '../../domain/track'
-import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeSavedTracks, removeTracksFromPlaylist, reorderPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
+import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeSavedTracks, removeTracksFromPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
 import {createPortal} from 'react-dom'
 import type {Playlist} from '../../domain/library'
 import {playlistTrackTitle, sortPlaylistTracks, sortTracks} from '../../services/listOrdering'
@@ -24,7 +24,6 @@ import {hydrateVisibleTracks} from '../sync/librarySync'
 import {ActionMenu} from '../../shared/ActionMenu'
 import {Artwork} from '../../shared/Artwork'
 import {ListBackToTop} from '../../shared/ListBackToTop'
-import {useOrganizer} from '../../shared/useOrganizer'
 import {ListSearch, matchesTrackSearch} from '../../shared/ListSearch'
 import {ListSort, useListSort} from '../../shared/ListSort'
 import {PlayingMark} from '../../shared/PlayingMark'
@@ -288,39 +287,24 @@ export function LibraryView({
     window.addEventListener('bilimusic-remove-tracks', onRemove)
     return () => window.removeEventListener('bilimusic-remove-tracks', onRemove)
   }, [recent, playlist, refresh, selection])
-  const organizer = useOrganizer(editable && !filter.trim() ? visibleTracks.map(track => ({id: track.id, name: playlistTrackTitle(track)})) : [], '整理曲目', {
-    expected: trackRows?.map(track => track.id),
-    saveOrder: async (expected, ordered) => {
-      const epoch = accountEpoch()
-      await reorderPlaylist(playlist!.id, expected, ordered)
-      if (epoch !== accountEpoch()) return
-      await Promise.all([refresh(), client.invalidateQueries({queryKey: accountQueryKey('list-preferences')})])
-    }
-  })
-  const displayTracks = organizer.order(visibleTracks, track => track.id)
   /*
-    Drag-to-select over the list.
-
-    Always on, not only in 多选 mode: the gesture is how a file manager works, and
-    making the user enter a mode first is the extra step this is meant to remove.
-    A plain click that never moves clears the selection, which is also what a file
-    manager does; anything the drag catches switches the list into 多选 so the
-    batch toolbar appears.
+    Drag-to-select over an already-active 多选 list. A bare press on a title or
+    cover belongs to the checkbox in this mode; pressing empty space clears it.
+    Outside 多选 a plain click or double-click is playback, never a selection.
   */
   const marquee = useMarqueeSelection({
     container: grid,
-    items: displayTracks.map(track => ({id: track.id})),
+    items: visibleTracks.map(track => ({id: track.id})),
     rowAttribute: 'data-track-id',
-    enabled: active && displayTracks.length > 0 && !organizer.editing,
+    enabled: active && visibleTracks.length > 0,
     selectionMode: selection.selecting,
     onSelect: (ids, additive) => selection.selectMany(ids, additive, previousIds.current)
   })
-  const playingIndex = playlist ? displayTracks.findIndex(track => track.id === currentId) : -1
+  const playingIndex = playlist ? visibleTracks.findIndex(track => track.id === currentId) : -1
   const locateCurrent = useLocateCurrentRow(grid, Boolean(playlist) && active, playingIndex >= 0 ? currentId : undefined)
-  const rendered = useListRows(displayTracks, sortEntity, {active, through: playingIndex, manualFallback: true, all: organizer.editing})
+  const rendered = useListRows(visibleTracks, sortEntity, {active, through: playingIndex, manualFallback: true})
   const duplicates = usePlaylistDuplicateNotice(editable && active ? playlist!.id : undefined, trackRows ?? [])
   useEffect(() => {
-    organizer.cancel()
     setReplaceTrack(undefined)
   }, [playlist?.id])
   const replaced = (snapshot: ImportedEntriesSnapshot) => {
@@ -418,7 +402,7 @@ export function LibraryView({
           <div className={`library-list-toolbar${compact ? ' library-list-toolbar-compact' : ''}${playingIndex >= 0 ? ' with-locate-current' : ''}`}>
             <div className="collection-actions">
               {!compact && (
-                <button disabled={organizer.editing || !visibleTracks.length} onClick={selection.enter}>
+                <button disabled={!visibleTracks.length} onClick={selection.enter}>
                   多选
                 </button>
               )}
@@ -435,13 +419,11 @@ export function LibraryView({
             </div>
             <div className="library-toolbar-icons">
               <LocateCurrentButton playingIndex={playingIndex} onLocate={locateCurrent} />
-              {!recent && !organizer.editing && <ListSort entity={sortEntity} customOrder={editable} />}
-              {editable && organizer.controls}
-              <ListSearch query={filter} onChange={setFilter} count={visibleTracks.length} disabled={organizer.editing} />
+              {!recent && <ListSort entity={sortEntity} customOrder={editable} />}
+              <ListSearch query={filter} onChange={setFilter} count={visibleTracks.length} />
               {playlist ? (
                 <PlaylistMenu
                   playlist={playlist}
-                  disabled={organizer.editing}
                   onRemoved={onPlaylistDeleted}
                   missingCount={imported.missing.length}
                   onRematch={imported.missing.length && onRematchImported ? () => onRematchImported(playlist) : undefined}
@@ -493,7 +475,7 @@ export function LibraryView({
         )}
       </div>
       {duplicates.count > 0 && (
-        <button type="button" className="collection-flat-button playlist-duplicate-notice" disabled={organizer.editing} onClick={() => duplicates.setOpen(true)}>
+        <button type="button" className="collection-flat-button playlist-duplicate-notice" onClick={() => duplicates.setOpen(true)}>
           可能重复 · 查看 {duplicates.count} 组
         </button>
       )}
@@ -507,12 +489,6 @@ export function LibraryView({
           </button>,
           document.body
         )}
-      {organizer.error && (
-        <p className="inline-error" role="alert">
-          {organizer.error}
-        </p>
-      )}
-      {organizer.hint}
       <div>
         {loadingTracks && <ListSkeleton label="正在读取歌曲" />}
         {tracks.isError && <LibraryEmpty title="资料库读取失败" detail={commandErrorMessage(tracks.error)} />}
@@ -523,7 +499,7 @@ export function LibraryView({
           />
         )}
         {Boolean(trackRows?.length) && (
-          <div className="library-grid" ref={grid} {...organizer.listProps}>
+          <div className="library-grid" ref={grid}>
             {/*
               The selection box.
 
@@ -565,7 +541,6 @@ export function LibraryView({
               return (
                 <article
                   className={selection.selecting ? `library-track selecting${selection.ids.has(track.id) ? ' selected' : ''}` : 'library-track playing-row'}
-                  {...organizer.rowProps(track.id)}
                   data-track-id={track.id}
                   data-selected={selection.selecting && selection.ids.has(track.id) ? 'true' : undefined}
                   data-offline-unavailable={unavailable || undefined}
@@ -580,7 +555,6 @@ export function LibraryView({
                     void play(visibleTracks, track.id)
                   }}
                   onContextMenu={event => {
-                    if (organizer.editing) return
                     /*
                       Right-click inside a multi-selection acts on the selection,
                       not just the row under the cursor. The row is still passed as
@@ -653,8 +627,8 @@ export function LibraryView({
                         <button
                           className="icon-action import-unverified"
                           onClick={() => setReplacement(entry)}
-                          title="更换视频"
-                          aria-label={`更换「${playlistTrackTitle(track, entry?.song)}」的视频`}
+                          title="更换版本"
+                          aria-label={`更换「${playlistTrackTitle(track, entry?.song)}」的版本`}
                         >
                           <Search size={17} />
                         </button>
@@ -662,7 +636,7 @@ export function LibraryView({
                       <button className={favoriteStateFor(track) ? 'icon-action liked' : 'icon-action'} aria-busy={favoritePending.has(track.id) || Boolean(useFavoriteIntent.getState().pendingKeys[`library:${track.id}`])} aria-pressed={Boolean(favoriteStateFor(track))} onClick={() => void toggleFavorite(track)} aria-label={favoriteStateFor(track) ? '取消喜欢' : '喜欢'}>
                         <Heart size={17} fill={favoriteStateFor(track) ? 'currentColor' : 'none'} />
                       </button>
-                      {organizer.handle(track.id, 'icon-action') ?? <TrackMenuButton track={track} playlistId={playlist?.id} tracks={visibleTracks} actions={rowActions} />}
+                      <TrackMenuButton track={track} playlistId={playlist?.id} tracks={visibleTracks} actions={rowActions} />
                     </div>
                   )}
                 </article>
@@ -680,7 +654,7 @@ export function LibraryView({
           </div>
         )}
       </div>
-      {active && playlist && !organizer.editing && <ListBackToTop key={playlist.id} />}
+      {active && playlist && <ListBackToTop key={playlist.id} />}
       {replacement && imported.data && <ReplacementDialog entry={replacement} session={imported.data.session} currentTrack={tracks.data?.find(t => t.id === replacement.trackId)} onSaved={replaced} onClose={() => setReplacement(undefined)} />}
       {replaceTrack && playlist && (
         <ReplacementDialog

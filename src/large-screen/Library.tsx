@@ -40,7 +40,7 @@ import {hydrateSourceTitles} from '../features/player/sourceTitles'
 import {useSeasonCover} from '../shared/useSeasonCover'
 import {useVisibleVideoPages} from '../shared/useVisibleVideoPages'
 import {isVideoSearchInput, type BiliSearchItem} from '../domain/bilibili'
-import {getVideoParts, listPlaylists, listPlaylistTracks, getLinkedFolder, changeLinkedVideo, searchBilibili, commandErrorMessage, reorderPlaylist, getSongVersions, searchBilibiliSongs} from '../services/desktopApi'
+import {getVideoParts, listPlaylists, listPlaylistTracks, getLinkedFolder, changeLinkedVideo, searchBilibili, commandErrorMessage, getSongVersions, searchBilibiliSongs} from '../services/desktopApi'
 import type {Playlist} from '../domain/library'
 import type {LinkedFolder} from '../domain/bilibili'
 import {listCollections, type Collection, type CollectionProgress, type Collections} from '../services/collections'
@@ -55,7 +55,6 @@ import {hydrateVisibleTracks} from '../features/sync/librarySync'
 import {useListPreferences, playlistEntity} from '../services/listPreferences'
 import {playlistTrackTitle, rankList, sortPlaylistTracks, sortTracks} from '../services/listOrdering'
 import {ListBackToTop} from '../shared/ListBackToTop'
-import {useOrganizer, type Organizer} from '../shared/useOrganizer'
 import {linkedFolderKey} from '../services/linkedFolders'
 import {openBiliVerification} from '../services/biliRequestStatus'
 import {applyLinkedTrackOverrides, useLinkedMatchedCovers} from '../services/linkedMatchedCovers'
@@ -380,13 +379,11 @@ export function TrackRows({
   visibilityScope,
   playbackTracks = tracks,
   importedEntries,
-  organizer,
   listRef,
   currentRowId
 }: {
   readonly listRef?: React.Ref<HTMLDivElement>
   readonly currentRowId?: string
-  readonly organizer?: Organizer
   readonly importedEntries?: ImportedEntry[]
   readonly visibilityScope?: VisibilityOrigin
   readonly playbackTracks?: Track[]
@@ -404,14 +401,13 @@ export function TrackRows({
   const offline = useOfflinePlayback()
   const origins = new Map(importedEntries?.filter(e => e.trackId).map(e => [e.trackId, e.song]))
   return (
-    <div className="large-tracks" ref={listRef} {...organizer?.listProps}>
+    <div className="large-tracks" ref={listRef}>
       {tracks.map((track, index) => {
         const pending = isPendingImportTrack(track)
         const unavailable = offlineUnavailable(track, offline) || (!offline.offline && track.sourceExpired)
         const origin = track.titleOverridden ? undefined : (origins.get(track.id) ?? (pending ? track.importedEntry?.song : undefined))
         return (
           <div
-            {...organizer?.rowProps(track.id)}
             data-current-row={track.id === currentRowId ? track.id : undefined}
             data-offline-unavailable={unavailable || undefined}
             className={`large-track${track.id === id ? ' current' : ''}${visibilityScope && trackHidden(track, visibilityScope, rules) ? ' visibility-hidden' : ''}`}
@@ -443,16 +439,14 @@ export function TrackRows({
               </span>
               <span className="large-track-duration">{formatTrackDuration(track.durationSeconds)}</span>
             </button>
-            {onFavorite && !organizer?.editing && (
+            {onFavorite && (
               <button type="button" className="large-icon large-track-favorite" data-focus={`favorite-${track.id}`} data-liked={track.liked || undefined} aria-label={`${track.liked ? '取消喜欢' : '添加喜欢'} ${track.title}`} onClick={() => onFavorite(track)}>
                 <Heart fill={track.liked ? 'currentColor' : 'none'} />
               </button>
             )}
-            {organizer?.handle(track.id, 'large-icon large-track-more') ?? (
-              <button className="large-icon large-track-more" data-focus={`more-${track.id}`} aria-label={`${track.title}的更多操作`} onClick={() => onMore(track)}>
-                <MoreHorizontal />
-              </button>
-            )}
+            <button className="large-icon large-track-more" data-focus={`more-${track.id}`} aria-label={`${track.title}的更多操作`} onClick={() => onMore(track)}>
+              <MoreHorizontal />
+            </button>
           </div>
         )
       })}
@@ -536,18 +530,8 @@ export function LargePlaylist({
     const entry = imported.byTrack.get(t.id) ?? (isPendingImportTrack(t) ? t.importedEntry : undefined)
     return matchesTrackSearch(t, filter) || Boolean(entry && `${entry.song.title} ${entry.song.artists.join(' ')} ${entry.song.album || ''}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()))
   })
-  const organizer = useOrganizer(editable && !filter.trim() ? tracks.map(track => ({id: track.id, name: playlistTrackTitle(track)})) : [], '整理曲目', {
-    expected: raw.map(track => track.id),
-    saveOrder: async (expected, ordered) => {
-      const epoch = accountEpoch()
-      await reorderPlaylist(playlist.id, expected, ordered)
-      if (epoch !== accountEpoch()) return
-      await Promise.all(['library', 'playlists', 'list-preferences'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
-    }
-  })
   const duplicates = usePlaylistDuplicateNotice(editable ? playlist.id : undefined, raw)
   useEffect(() => {
-    organizer.cancel()
     setReplaceTrack(undefined)
   }, [playlist.id])
   const source = playlistContext(playlist.name, Boolean(linked))
@@ -589,9 +573,8 @@ export function LargePlaylist({
           </p>
         </div>
         <div className="large-toolbar">
-          {!selection.selecting && !organizer.editing && <LocateCurrentButton playingIndex={playingIndex} onLocate={locateCurrent} />}
-          {editable && organizer.controls}
-          <ListSort entity={entity} customOrder={editable} disabled={organizer.editing} />
+          {!selection.selecting && <LocateCurrentButton playingIndex={playingIndex} onLocate={locateCurrent} />}
+          <ListSort entity={entity} customOrder={editable} />
           {!selection.selecting && (
             <>
               {linked ? (
@@ -611,7 +594,7 @@ export function LargePlaylist({
               )}
               {editable && (
                 <button
-                  disabled={raw.length < 2 || organizer.editing || shuffling}
+                  disabled={raw.length < 2 || shuffling}
                   title="随机重排歌单中的歌曲顺序，不切换随机播放模式"
                   aria-label="打乱歌单"
                   onClick={() => {
@@ -659,16 +642,9 @@ export function LargePlaylist({
       <ListFilter
         value={filter}
         onChange={value => {
-          organizer.cancel()
           setFilter(value)
         }}
       />
-      {organizer.error && (
-        <p className="large-error" role="alert">
-          {organizer.error}
-        </p>
-      )}
-      {organizer.hint}
       {shuffleError && (
         <p className="large-error" role="alert">
           {shuffleError}
@@ -738,11 +714,10 @@ export function LargePlaylist({
         </>
       ) : (
         <TrackRows
-          tracks={organizer.order(tracks, track => track.id)}
+          tracks={tracks}
           listRef={list}
           currentRowId={currentRowId}
           playbackTracks={tracks}
-          organizer={organizer}
           source={source}
           importedEntries={imported.entries}
           onFavorite={linked ? undefined : onFavorite}
@@ -804,12 +779,12 @@ export function LargePlaylist({
         />
       )}
       {replacement && imported.data && (
-        <LargeDialog title="更换视频" className="import-match-large-dialog" onClose={() => setReplacement(undefined)}>
+        <LargeDialog title="更换版本" className="import-match-large-dialog" onClose={() => setReplacement(undefined)}>
           <ReplacementSearch entry={replacement} session={imported.data.session} currentTrack={raw.find(t => t.id === replacement.trackId)} onSaved={replaced} onClose={() => setReplacement(undefined)} />
         </LargeDialog>
       )}
       {replaceTrack && (
-        <LargeDialog title="更换视频" className="import-match-large-dialog" onClose={() => setReplaceTrack(undefined)}>
+        <LargeDialog title="更换版本" className="import-match-large-dialog" onClose={() => setReplaceTrack(undefined)}>
           <ReplacementSearch
             playlistId={playlist.id}
             currentTrack={replaceTrack}
@@ -846,7 +821,7 @@ export function LargePlaylist({
             playlist={playlist}
             onClose={() => setCompletion(false)}
             renderReplacement={replacement => (
-              <LargeDialog title="更换视频" className="import-match-large-dialog" onClose={replacement.onClose}>
+              <LargeDialog title="更换版本" className="import-match-large-dialog" onClose={replacement.onClose}>
                 <ReplacementSearch {...replacement} />
               </LargeDialog>
             )}

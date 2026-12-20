@@ -341,9 +341,9 @@ export function LargePlayer({
             <span>队列</span>
           </button>
           {current.source.provider === 'bilibili' && (
-            <button aria-label="更换视频" onClick={() => setReplacingVideo(current)}>
+            <button aria-label="更换版本" onClick={() => setReplacingVideo(current)}>
               <RefreshCw />
-              <span>更换视频</span>
+              <span>更换版本</span>
             </button>
           )}
         </div>
@@ -504,7 +504,7 @@ export function LargePlayer({
           track={replacingVideo}
           onClose={() => setReplacingVideo(null)}
           renderDialog={body => (
-            <LargeDialog title="更换视频" className="import-match-large-dialog" onClose={() => setReplacingVideo(null)}>
+            <LargeDialog title="更换版本" className="import-match-large-dialog" onClose={() => setReplacingVideo(null)}>
               {body}
             </LargeDialog>
           )}

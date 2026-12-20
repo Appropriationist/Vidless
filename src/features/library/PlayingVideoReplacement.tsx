@@ -12,7 +12,7 @@ function frame(body: ReactNode, renderDialog: ((body: ReactNode) => ReactNode) |
   return renderDialog ? (
     renderDialog(body)
   ) : (
-    <CollectionDialog title="更换视频" mobileSheet className="import-match-dialog replacement-dialog" onClose={onClose}>
+    <CollectionDialog title="更换版本" mobileSheet className="import-match-dialog replacement-dialog" onClose={onClose}>
       {body}
     </CollectionDialog>
   )
@@ -69,7 +69,7 @@ function ImportedReplacement({track, renderDialog, onClose}: {track: Track; rend
             歌曲来源已变化，无法再写回原歌单。
           </p>
           <button type="button" className="collection-flat-button" onClick={() => setSessionOnly(true)}>
-            只更换本次播放
+            只更换本次播放的版本
           </button>
         </div>
       )
@@ -126,12 +126,12 @@ function PlaylistReplacement({track, renderDialog, onClose}: {track: Track; rend
         {targets.isPending
           ? '正在查找这首歌保存的位置…'
           : targets.isError
-            ? '暂时无法读取歌单。可以只更换本次播放的视频。'
+            ? '暂时无法读取歌单。可以只更换本次播放的版本。'
             : saved.length
               ? saved.length > 1
-                ? '选择要更换视频的歌单。其他歌单里的同一首歌不会改变。'
-                : '选择要更换视频的歌单。'
-              : '这首歌没有保存在可编辑的歌单里。可以只更换本次播放的视频，下次从列表播放仍使用原视频。'}
+                ? '选择要更新这首歌版本（录音或视频）的歌单。其他歌单里的同一首歌不会改变。'
+                : '选择要更新这首歌版本（录音或视频）的歌单。'
+              : '这首歌没有保存在可编辑的歌单里。可以只更换本次播放的版本，下次从列表播放仍使用原来的版本。'}
       </p>
       {targets.isError && (
         <p role="alert" className="import-match-error">
@@ -139,7 +139,7 @@ function PlaylistReplacement({track, renderDialog, onClose}: {track: Track; rend
         </p>
       )}
       {saved.length > 0 && (
-        <div className="playing-replacement-target-list" role="group" aria-label="选择要更换视频的歌单">
+        <div className="playing-replacement-target-list" role="group" aria-label="选择要更新这首歌版本（录音或视频）的歌单">
           {saved.map(target => (
             <button key={target.id} type="button" className="collection-flat-button" onClick={() => setChoice({kind: 'playlist', id: target.id, name: target.name})}>
               {target.name}
@@ -149,9 +149,9 @@ function PlaylistReplacement({track, renderDialog, onClose}: {track: Track; rend
       )}
       <button type="button" className="collection-primary playing-replacement-session" onClick={() => setChoice({kind: 'session'})}>
         <RefreshCw size={15} />
-        仅本次播放更换视频
+        仅更换本次播放的版本
       </button>
-      <p className="playing-replacement-note">仅本次播放：不会写入歌单或「我喜欢」，下次从列表播放仍使用原视频。</p>
+      <p className="playing-replacement-note">仅本次播放：不会写入歌单或「我喜欢」，下次从列表播放仍使用原来的版本。</p>
     </div>
   )
   return frame(body, renderDialog, onClose)

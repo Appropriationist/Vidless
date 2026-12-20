@@ -21,11 +21,11 @@ export function setImportedPlaybackResolver(next: Resolver | undefined) {
 }
 
 export async function resolveImportedForPlayback(entry: ImportedEntry, signal: AbortSignal): Promise<ImportedPlaybackOutcome> {
-  if (!resolver) return {kind: 'unmatched', entry, message: '当前环境暂不支持自动匹配，请稍后重试或更换视频'}
+  if (!resolver) return {kind: 'unmatched', entry, message: '当前环境暂不支持自动匹配，请稍后重试或更换版本'}
   try {
     return await resolver(entry, signal)
   } catch {
     if (signal.aborted) return {kind: 'cancelled'}
-    return {kind: 'unmatched', entry, message: '暂时无法匹配这首歌，请重试或更换视频'}
+    return {kind: 'unmatched', entry, message: '暂时无法匹配这首歌，请重试或更换版本'}
   }
 }

@@ -52,13 +52,16 @@ test('search rows offer a reachable remove action that only hides that result', 
   assert.match(catalog, /visible\.map\(song =>/)
 })
 
-test('the organizer shows completion feedback and narrow docks keep replace video in a menu', () => {
+test('the organizer shows completion feedback and the playback dock keeps one replace-version overflow entry', () => {
   const organizer = readFileSync('src/shared/useOrganizer.tsx', 'utf8')
   const layout = readFileSync('src/styles/components/layout.css', 'utf8')
   const app = readFileSync('src/app/App.tsx', 'utf8')
   assert.match(organizer, /已保存新顺序/)
-  assert.match(layout, /dock-tools-more\.action-menu-trigger \{ display:grid; \}/)
+  assert.match(layout, /\.dock-tools \.dock-tools-more\.action-menu-trigger \{[^}]*display:grid;/)
+  assert.doesNotMatch(layout, /\.dock-replace-video/)
   assert.match(app, /triggerClassName="dock-tools-more"/)
+  assert.match(app, /<strong>更换版本<\/strong>/)
+  assert.doesNotMatch(app, /className="dock-replace-video"/)
 })
 
 test('mobile dock leaves the playback mode wrapper hidden and labels the queue control', () => {

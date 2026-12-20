@@ -79,7 +79,7 @@ test('a manually replaced import keeps the row magnifier so it can be searched a
   const manual = {...saved, entryId: 'row-manual', mode: 'manual'}
   const html = render(LibraryView, {playlist, onRematchImported() {}}, [manual, missing])
   assert.equal((html.match(/class="icon-action import-unverified"/g) || []).length, 1)
-  assert.ok(html.includes('aria-label="更换「SOURCE_SONG」的视频"'))
+  assert.ok(html.includes('aria-label="更换「SOURCE_SONG」的版本"'))
   // A plain catalog row with no imported entry has nothing to replace.
   const plain = render(LibraryView, {playlist, onRematchImported() {}}, [])
   const ordinaryRow = plain.slice(plain.indexOf('data-track-id="bilibili:BV1GJ411x7h8:2"'))
@@ -101,7 +101,7 @@ test('playlist browsing and multiple selection keep their actions in one sticky 
     delete globalThis.importUiSelecting
   }
 })
-test('imported, copied, regular and favorite playlists expose the same track organizer and custom order', () => {
+test('track lists use one multi-select action and sort control; the redundant track organizer is gone', () => {
   const localPlaylists = [
     [playlist, [saved, missing]],
     [playlist, []],
@@ -110,14 +110,16 @@ test('imported, copied, regular and favorite playlists expose the same track org
   ]
   for (const [local, entries] of localPlaylists) {
     const html = render(LibraryView, {playlist: local}, entries)
-    const button = html.match(/<button[^>]*aria-label="整理曲目"[^>]*>/)?.[0]
-    assert.ok(button)
-    assert.doesNotMatch(button, /disabled=/)
+    // 整理曲目 mirrored multi-select's toolbar and was reported as ambiguous.
+    // Track lists now offer 多选 for bulk work and the sort menu for ordering.
+    assert.equal(html.includes('aria-label="整理曲目"'), false)
+    assert.equal(html.includes('data-order-list'), false)
+    assert.match(html, />多选</)
     assert.match(html, /<span>自定义顺序<\/span>/)
     assert.doesNotMatch(html, /<span>默认顺序<\/span>/)
   }
   const oneMatch = render(LibraryView, {playlist}, [saved, missing], [track])
-  assert.match(oneMatch, /<button[^>]*aria-label="整理曲目"[^>]*disabled=/)
+  assert.equal(oneMatch.includes('aria-label="整理曲目"'), false)
   assert.doesNotMatch(oneMatch, /MISSING_SONG/)
 })
 test('system and linked playlists do not expose editing actions', () => {
@@ -161,9 +163,10 @@ test('active completion can be paused and does not start another per-row automat
 test('replacement keeps source context separate from the actual current video and offers unrestricted text/BV search', () => {
   const html = render(ReplacementSearch, {entry: saved, session: 'test', currentTrack: track, onSaved() {}, onClose() {}})
   assert.ok(html.includes('SOURCE_SONG'))
-  assert.ok(html.includes('当前视频：VIDEO_RAW_TITLE'))
-  assert.ok(html.includes('搜索视频，或粘贴 BV / 链接'))
-  assert.ok(html.includes('aria-label="搜索替换视频"'))
+  assert.ok(html.includes('当前版本：VIDEO_RAW_TITLE'))
+  assert.ok(html.includes('搜索歌名、歌手或版本，或粘贴 BV / 链接'))
+  assert.ok(html.includes('aria-label="搜索歌曲或版本"'))
+  assert.ok(html.includes('选择要使用的录音 / 视频版本'))
   assert.ok(html.includes('value="SOURCE_SONG SOURCE_ARTIST"'))
   assert.equal(track.title, 'VIDEO_RAW_TITLE')
   assert.equal(formatMatchPlayCount(1278901), '127.9万')

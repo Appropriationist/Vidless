@@ -1,14 +1,14 @@
-﻿{
+{
   "version": "0.1.1",
   "platforms": [
     {
       "id": "windows",
       "status": "available",
       "version": "0.1.1",
-      "build": 5,
+      "build": 6,
       "file": "Vidless_0.1.1_x64-setup.exe",
-      "size": 9701410,
-      "sha256": "e854f2c097b2a7069a9fbd525b7f75d46506f089d619d6ab171f52173eda2874",
+      "size": 9705940,
+      "sha256": "7bab7fca2f3d5c61c25abd0a14f29a7dd911859787ba866cb99b5008c7c9c903",
       "channels": [
         {
           "id": "github",
@@ -60,6 +60,18 @@
     }
   ],
   "updateNotes": [
+    {
+      "version": "0.1.1",
+      "builds": {
+        "windows": 6
+      },
+      "changes": [
+        {
+          "id": "pc-ui-dock-and-lyric-query",
+          "text": "修复 PC 界面回归：曲目列表移除多余的「整理曲目」，只保留多选与排序；播放条不再出现竖排或重复的更换按钮，统一收进底部「更多播放操作」⋯，改名为通俗的「更换版本」。清晰大字与整理文字只用于安卓手机/车机版，PC 恢复紧凑图标。歌词搜索不再把「官方港版KARAOKE」等上传标题当成歌名：杨千嬅《旧地》现在按「旧地 / 杨千嬅」查找，并能正确显示歌词。"
+        }
+      ]
+    },
     {
       "version": "0.1.1",
       "builds": {

@@ -97,12 +97,19 @@ test('car search defaults to songs, keeps the active tab across submit, and only
   assert.match(lib, /onClick=\{query \? clear : onBack\}/)
 })
 
-test('phone action rails keep labels on one line with intrinsic width, and only the desktop rail is icon-only', () => {
+test('touch library rails keep readable labels; desktop rail stays compact and icon-only', () => {
   const css = source('src/styles/list-toolbar.css')
-  assert.match(css, /\.listening-library \.library-action-rail,\s*\.library-panel \.library-action-rail \{ min-width:max-content; \}/)
-  assert.match(css, /\.listening-library \.organizer-controls > button,\s*\.library-panel \.organizer-controls > button \{[^}]*width:auto;min-width:var\(--rail-icon\);max-width:none;padding:0 9px;/)
   assert.match(css, /:root\[data-layout="desktop"\] \.library-panel \.library-action-rail \.organizer-label \{ display:none; \}/)
-  assert.match(css, /:root\[data-layout="mobile"\] \.library-panel \.library-action-rail \.organizer-label,\s*:root\[data-layout="mobile"\] \.listening-library \.library-action-rail \.organizer-label \{ display:inline; \}/)
-  assert.match(css, /:root\[data-layout="mobile"\] \.library-panel \.library-action-rail > \.organizer-controls > button,\s*:root\[data-layout="mobile"\] \.listening-library \.library-action-rail > \.organizer-controls > button \{[^}]*white-space:nowrap;/)
-  assert.match(css, /:root\[data-layout="mobile"\] \.library-panel \.section-heading > \.sidebar-collapse,\s*:root\[data-layout="mobile"\] \.library-panel \.collections-heading > \.collections-collapse \{ white-space:nowrap;min-width:max-content/)
+  assert.match(css, /:root:is\(\[data-layout="mobile"\],\[data-layout="large"\]\) \.library-panel \.library-action-rail,\s*:root:is\(\[data-layout="mobile"\],\[data-layout="large"\]\) \.listening-library \.library-action-rail \{[^}]*width:max-content;min-width:max-content/)
+  // Clarity rules for the touch rail must be explicitly scoped, never a base
+  // rule that PC picks up. The rail's 40px/readable-label variants live under
+  // data-layout="mobile" (phones/tablets); desktop rail values below are from
+  // the original baseline and untouched by this batch.
+  assert.match(css, /:root:is\(\[data-layout="mobile"\],\[data-layout="large"\]\) \.organizer-controls > button \{[^}]*width:auto;min-width:36px;max-width:none;padding:0 9px;/)
+  assert.match(css, /:root\[data-layout="mobile"\] \.library-panel \.library-action-rail,\s*:root\[data-layout="mobile"\] \.listening-library \.library-action-rail \{[^}]*--rail-icon:40px;--rail-import:72px;--rail-gap:2px;[^}]*height:44px;/)
+  assert.doesNotMatch(css, /^\.organizer-controls > button \{\s*display:inline-flex/m)
+  const organizer = source('src/styles/list-organizer.css')
+  assert.match(organizer, /\.organizer-controls > button \{\s*display:grid;place-items:center;width:36px;height:36px;/)
+  assert.match(organizer, /\.organizer-controls \.organizer-label, \.organizer-controls \.organizer-text \{ display:none; \}/)
+  assert.match(organizer, /:root:is\(\[data-layout="mobile"\],\[data-layout="large"\]\) \.organizer-controls :is\(\.organizer-label,\.organizer-text\) \{ display:inline; \}/)
 })

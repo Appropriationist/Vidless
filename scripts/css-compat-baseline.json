@@ -1944,17 +1944,15 @@
       }
     },
     "src/styles/list-organizer.css": {
-      "chrome66": {
-        "flexbox-gap": {
-          "count": 1
-        }
-      },
       "safari13": {
+        "css-matches-pseudo": {
+          "count": 4
+        },
         "css-touch-action": {
           "count": 1
         },
         "flexbox-gap": {
-          "count": 1
+          "count": 3
         }
       }
     },
@@ -2020,7 +2018,7 @@
           "count": 3
         },
         "css-matches-pseudo": {
-          "count": 3
+          "count": 7
         },
         "flexbox-gap": {
           "count": 3
