@@ -258,5 +258,22 @@
       "Desktop window sizing and dense mouse hover-only affordances",
       "Public feedback form as functional dependency when backend unavailable"
     ]
+  },
+  "forkSourceBaseline": "cc9fec1 plus documentation-only upstream baseline commits; compare against src at 514d16a+working fork for drift separately",
+  "ported": {
+    "large-screen/LargeDialog.tsx": {
+      "upstreamCommit": "8edb9bc00cc7a2bcf8feb2adb4ca4c3d3b073638",
+      "upstreamSha256": "81e5929eb1292c3ac99721acd0e25067da919b7271b7197c86d74a43030b0f60",
+      "forkSha256": "f5cddc52299406cf4fb1b2e6596fd743b57223891cbeb7ac36c4c4bf41472411",
+      "adaptation": "Only type import redirected to local SharedDialogTypes.ts; upstream implementation otherwise verbatim.",
+      "portDate": "2026-12-21"
+    },
+    "large-screen/large-screen.css": {
+      "upstreamCommit": "8edb9bc00cc7a2bcf8feb2adb4ca4c3d3b073638",
+      "upstreamSha256": "c3eb860f1e0a657ceefd2316adf5f8e6fa74e4932478570f114c31bba6a2a240",
+      "forkSha256": "dbab5ddd733bdfb96d9da939a7fd366aa4156519bf416d32f3f6782bdeea567a",
+      "adaptation": "Not copied: baseline is old fork CSS with the four upstream data-scroll dialog constraints appended, preserving fork layout; full upstream stylesheet belongs to later full UI replacement.",
+      "portDate": "2026-12-21"
+    }
   }
 }

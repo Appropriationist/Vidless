@@ -30,7 +30,8 @@ export function inspectPortBaseline(projectRoot = root, upstreamRoot = '') {
       const actualUpstream = hash(readFileSync(join(upstreamRoot, 'src', name)))
       const actualFork = hash(readFileSync(join(projectRoot, 'src', name)))
       require(actualUpstream === entry.upstreamSha256, `upstream file drifted: ${name}`)
-      require(actualFork === entry.forkSha256, `fork file drifted: ${name}`)
+      const adopted = manifest.ported?.[name]
+      require(actualFork === (adopted?.forkSha256 ?? entry.forkSha256), `fork file drifted: ${name}`)
     }
   }
   const findings = manifest.findings
