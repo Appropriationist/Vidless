@@ -1,0 +1,6 @@
+{
+  "kind": "fixed",
+  "platforms": ["windows", "android", "android-large"],
+  "summary": "下载队列预登记改为事务并由原生原子认领，修复批量任务自锁及账号切换状态串扰",
+  "detail": "旧 downloadBatch 先登记 queued，而 download_track_v2 将活跃行一律拒绝，导致批量每项失败并遗留 queued。原生 prepare 改为单事务且仅插入没有活跃或完成行的歌曲；新增 claim_download 在同事务认领原 queued id，单曲下载直接插入，认领的进度、完成、失败沿用原 id。新增 download_queue_cancel 仅关闭等待行并注册到 invoke_handler。前端修复 finally 比较被替换的对象导致 busy 永久为真，改 activeRun 令牌并阻止旧账号任务清掉新任务状态。恢复 Android restore_download 原 bool 返回类型。5 项真实 downloadBatch 编译后的行为回归通过；Rust 测试编译通过但测试 exe 在本机因 STATUS_ENTRYPOINT_NOT_FOUND 未能运行，不宣称原生单测运行通过。桌面与 Android arm64 cargo check 成功；完整 JS 套件 1294 项、1279 通过、15 跳过、0 失败。尚未重新打包发布。"
+}

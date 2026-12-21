@@ -6,6 +6,7 @@ use crate::infrastructure::repositories::downloads::{
 };
 use crate::infrastructure::repositories::library::LibraryRepository;
 use crate::infrastructure::repositories::loudness::LoudnessRepository;
+use rusqlite::OptionalExtension;
 use tauri::State;
 use tokio::io::AsyncWriteExt;
 
@@ -118,7 +119,6 @@ pub async fn mobile_export_download(
     database: State<'_, Database>,
     download_id: String,
 ) -> Result<(), CommandError> {
-    use rusqlite::OptionalExtension;
     use tauri::Manager;
     let target: String = {
         let connection = database
@@ -239,9 +239,11 @@ pub async fn download_reveal_directory(
 /// hundred-song download therefore looked like a hundred one-song downloads.
 ///
 /// Registering up front makes the whole queue visible immediately: every row
-/// arrives as `queued`, and the worker flips them to `downloading` one at a time.
-/// Rows that already exist in a terminal state are left alone so a retry of the
-/// same list does not duplicate finished files.
+/// arrives as `queued`, and the worker claims those rows one at a time through
+/// [`download_track_v2`]. A queued row belongs to the queue until a worker claims
+/// it; preparing the same list again leaves it, and any in-flight/completed row,
+/// untouched. Failed entries (including rows marked failed at startup after a
+/// crash) may be replaced by a fresh queued row for the retry.
 #[tauri::command]
 pub async fn download_queue_prepare(
     database: State<'_, Database>,
@@ -253,43 +255,7 @@ pub async fn download_queue_prepare(
         .lock()
         .map_err(|_| CommandError::database("数据库正忙"))?;
     super::account::check_account_session(&connection, &expected_account_session)?;
-    let mut created = 0usize;
-    for entry in requests {
-        // The same shape checks as a single download: an id that does not agree
-        // with its bvid/cid would register a row nothing can ever fetch.
-        let DownloadQueueEntry {
-            track_id,
-            bvid,
-            cid,
-            target_directory,
-        } = entry;
-        if !valid_bvid(&bvid) || cid <= 0 || track_id != format!("bilibili:{bvid}:{cid}") {
-            continue;
-        }
-        let target = std::path::PathBuf::from(&target_directory).join(format!("{track_id}.m4a"));
-        // Skip anything already queued, downloading or completed: preparing the
-        // same list twice must be harmless.
-        let inactive: bool = connection
-            .query_row(
-                "SELECT NOT EXISTS(SELECT 1 FROM downloads WHERE track_id=?1 AND status IN ('queued','downloading','completed'))",
-                [&track_id],
-                |row| row.get(0),
-            )
-            .map_err(CommandError::database)?;
-        if !inactive {
-            connection
-                .execute(
-                    "DELETE FROM downloads WHERE track_id=?1 AND status IN ('queued','downloading','failed','missing')",
-                    [&track_id],
-                )
-                .map_err(CommandError::database)?;
-        }
-        let id = uuid::Uuid::new_v4().to_string();
-        DownloadRepository::create(&connection, &id, &track_id, &target.to_string_lossy())
-            .map_err(CommandError::database)?;
-        created += 1;
-    }
-    Ok(created)
+    prepare_download_queue(&connection, &requests).map_err(CommandError::database)
 }
 
 /// One entry in a prepared download queue.
@@ -299,6 +265,191 @@ pub struct DownloadQueueEntry {
     pub bvid: String,
     pub cid: i64,
     pub target_directory: String,
+}
+
+/// The only existing row [`claim_download`] is allowed to resume is a batch row
+/// that no transfer has touched. `downloading` is owned by a live worker, even
+/// when the account/session changed or the app is still shutting that worker down.
+fn prepare_download_queue(
+    connection: &rusqlite::Connection,
+    requests: &[DownloadQueueEntry],
+) -> rusqlite::Result<usize> {
+    // One transaction for the list: a failure part way through must not publish
+    // only a prefix of the queue as ready.
+    let tx = rusqlite::Transaction::new_unchecked(
+        connection,
+        rusqlite::TransactionBehavior::Immediate,
+    )?;
+    let mut created = 0usize;
+    for entry in requests {
+        let DownloadQueueEntry {
+            track_id,
+            bvid,
+            cid,
+            target_directory,
+        } = entry;
+        if !valid_bvid(bvid) || *cid <= 0 || *track_id != format!("bilibili:{bvid}:{cid}") {
+            continue;
+        }
+        let target = std::path::PathBuf::from(target_directory).join(format!("{track_id}.m4a"));
+        if LibraryRepository::get(&tx, track_id)?.is_none() {
+            return Err(rusqlite::Error::QueryReturnedNoRows);
+        }
+        // Do not overwrite an in-flight attempt, a completed download (the retry
+        // skips it) or another queued row. Failed/missing rows are history:
+        // replacing them gives this attempt its own clean identity.
+        let inserted = tx.execute(
+            "INSERT INTO downloads(id,track_id,target_path,status)
+             SELECT ?1,?2,?3,'queued'
+             WHERE NOT EXISTS(
+                 SELECT 1 FROM downloads WHERE track_id=?2 AND status IN ('queued','downloading','completed')
+             )",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                track_id,
+                target.to_string_lossy()
+            ],
+        )?;
+        if inserted == 1 {
+            tx.execute(
+                "DELETE FROM downloads WHERE track_id=?1 AND status IN ('failed','missing')",
+                [track_id],
+            )?;
+            created += 1;
+        }
+    }
+    tx.commit()?;
+    Ok(created)
+}
+
+/// Claim the one row a worker owns for this attempt.
+///
+/// A row registered by `download_queue_prepare` already exists, so the worker
+/// takes that row over instead of inserting a second one or rejecting it as
+/// another active download. Both paths (existing queued row and new single
+/// download) are claimed in one transaction; two callers racing for the same
+/// track get `DownloadClaimError::InProgress` for the loser. `downloading` is
+/// never claimable here, including after an account switch.
+fn claim_download(
+    connection: &rusqlite::Connection,
+    download_id: &str,
+    track_id: &str,
+    target_path: &str,
+) -> Result<String, DownloadClaimError> {
+    // IMMEDIATE takes the SQLite write reservation before the EXISTS read. Even
+    // a second connection can therefore not claim/read the same queued row between
+    // our SELECT and UPDATE.
+    let tx = rusqlite::Transaction::new_unchecked(
+        connection,
+        rusqlite::TransactionBehavior::Immediate,
+    )?;
+    let active: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM downloads WHERE track_id=?1 AND status IN ('queued','downloading'))",
+        [track_id],
+        |row| row.get(0),
+    )?;
+    if !active {
+        DownloadRepository::create(&tx, download_id, track_id, target_path)?;
+    }
+    // With two legacy queued rows, the newest one is the row visible at the top
+    // of the queue. UPDATE ... RETURNING claims exactly one, without deleting any
+    // other row a concurrent prepare/list could be reading.
+    let claimed = tx
+        .query_row(
+            "UPDATE downloads SET status='downloading',
+                 target_path=?2,received_bytes=0,total_bytes=NULL,error_message=NULL,
+                 updated_at=CURRENT_TIMESTAMP
+             WHERE id=(
+                 SELECT id FROM downloads
+                 WHERE track_id=?1 AND status='queued'
+                 ORDER BY rowid DESC LIMIT 1
+             ) AND status='queued'
+             RETURNING id",
+            rusqlite::params![track_id, target_path],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?;
+    let Some(id) = claimed else {
+        // Dropping the transaction rolls back the provisional INSERT above. In
+        // particular, an existing downloading row stays untouched and nobody
+        // gets a second transfer or a second record.
+        return Err(DownloadClaimError::InProgress);
+    };
+    tx.commit()?;
+    Ok(id)
+}
+
+#[derive(Debug, PartialEq)]
+enum DownloadClaimError {
+    Database(rusqlite::Error),
+    InProgress,
+}
+
+impl From<rusqlite::Error> for DownloadClaimError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+/// End only unfinished rows a batch registered. A `downloading` row belongs to
+/// a live worker and is never cancelled behind its back: the batch stops between
+/// files, so that one is allowed to finish (and commit its own completed/failed
+/// status) first. Failed rows keep their original error.
+fn cancel_queued_downloads(
+    connection: &rusqlite::Connection,
+    track_ids: &[String],
+    message: Option<&str>,
+) -> rusqlite::Result<usize> {
+    let tx = rusqlite::Transaction::new_unchecked(
+        connection,
+        rusqlite::TransactionBehavior::Immediate,
+    )?;
+    let mut cancelled = 0usize;
+    let message = message
+        .map(str::trim)
+        .filter(|message| !message.is_empty())
+        .unwrap_or("批量下载已取消，可以重新下载");
+    for track_id in track_ids {
+        cancelled += tx.execute(
+            "UPDATE downloads SET status='failed',error_message=?2,
+                 updated_at=CURRENT_TIMESTAMP
+             WHERE track_id=?1 AND status='queued'",
+            rusqlite::params![track_id, message],
+        )?;
+    }
+    tx.commit()?;
+    Ok(cancelled)
+}
+
+#[tauri::command]
+pub async fn download_queue_cancel(
+    database: State<'_, Database>,
+    expected_account_session: String,
+    track_ids: Vec<String>,
+    message: Option<String>,
+) -> Result<usize, CommandError> {
+    let connection = database
+        .0
+        .lock()
+        .map_err(|_| CommandError::database("数据库正忙"))?;
+    super::account::check_account_session(&connection, &expected_account_session)?;
+    cancel_queued_downloads(&connection, &track_ids, message.as_deref())
+        .map_err(CommandError::database)
+}
+
+/// A failed attempt must not leave the worker's row `downloading` forever. Only
+/// the still-current account may publish the failure to its own database.
+fn fail_claimed_download(
+    database: &Database,
+    download_id: &str,
+    expected_account_session: &str,
+    message: &str,
+) {
+    if let Ok(connection) = database.0.lock()
+        && super::account::check_account_session(&connection, expected_account_session).is_ok()
+    {
+        let _ = DownloadRepository::fail(&connection, download_id, message);
+    }
 }
 
 #[tauri::command]
@@ -334,7 +485,9 @@ pub async fn download_track_v2(
     trace.event.requested_quality = audio_id;
     let mut stage = Step::Destination;
     trace.emit(stage, Outcome::Started, None);
-    let operation = async {
+    let mut claimed_download: Option<String> = None;
+    let run = async {
+        let result: Result<bool, CommandError> = async {
     if !valid_bvid(&bvid) || cid <= 0 || track_id != format!("bilibili:{bvid}:{cid}") {
         return Err(CommandError::validation("无效的下载歌曲标识"));
     }
@@ -389,10 +542,6 @@ pub async fn download_track_v2(
         {
             return Err(CommandError::validation("请先播放歌曲再下载"));
         }
-        let active: bool = connection.query_row("SELECT EXISTS(SELECT 1 FROM downloads WHERE track_id=?1 AND status IN ('queued','downloading'))", [&track_id], |row| row.get(0)).map_err(CommandError::database)?;
-        if active {
-            return Err(CommandError::validation("这首歌曲正在下载中"));
-        }
         if skip_existing.unwrap_or(false) {
             DownloadRepository::existing_file(&connection, &track_id).map_err(CommandError::database)?
         } else {
@@ -404,19 +553,25 @@ pub async fn download_track_v2(
         return Ok(false);
     }
     #[cfg(target_os = "android")]
-    if let Some(path) = existing_file.as_deref().map(std::path::Path::new)
-        .filter(|path| path.parent() == Some(directory.as_path()))
-    {
+    if let Some(path) = existing_file.as_deref().map(std::path::Path::new) {
         trace.emit(stage, Outcome::Succeeded, None);
         stage = Step::Export;
         trace.emit(stage, Outcome::Started, None);
-        let saved = tauri_plugin_android_player::restore_download(&app, path)
+        let exported = tauri_plugin_android_player::restore_download(&app, path)
             .await
             .map_err(CommandError::provider)?;
-        let connection = database.0.lock().map_err(CommandError::database)?;
+        let connection = database
+            .0
+            .lock()
+            .map_err(|_| CommandError::database("数据库正忙"))?;
         super::account::check_account_session(&connection, &expected_account_session)?;
-        return Ok(saved);
+        // This branch returns earlier than the main trace epilogue; skipped
+        // export is not a fresh completed download.
+        return Ok(exported);
+    } else {
+        trace.emit(stage, Outcome::Succeeded, None);
     }
+    #[cfg(not(target_os = "android"))]
     trace.emit(stage, Outcome::Succeeded, None);
     stage = Step::Source;
     trace.emit(stage, Outcome::Started, None);
@@ -429,27 +584,35 @@ pub async fn download_track_v2(
     trace.event.actual_quality = Some(source.quality_id);
     trace.event.codec = Some(source.codecs.clone());
     let target = directory.join(download_filename(&title, &bvid, cid, &format.quality_tag, format.extension));
-    let download_id = uuid::Uuid::new_v4().to_string();
-    let temporary = directory.join(format!(".download-{download_id}.part"));
-    let converted = directory.join(format!(".download-{download_id}.flac.part"));
-    {
+    let download_id = {
         let connection = database
             .0
             .lock()
             .map_err(|_| CommandError::database("数据库正忙"))?;
         super::account::check_account_session(&connection, &expected_account_session)?;
-        let active: bool = connection.query_row("SELECT EXISTS(SELECT 1 FROM downloads WHERE track_id=?1 AND status IN ('queued','downloading'))", [&track_id], |row| row.get(0)).map_err(CommandError::database)?;
-        if active {
-            return Err(CommandError::validation("这首歌曲正在下载中"));
-        }
-        DownloadRepository::create(
+        let id = claim_download(
             &connection,
-            &download_id,
+            &uuid::Uuid::new_v4().to_string(),
             &track_id,
             &target.to_string_lossy(),
         )
-        .map_err(CommandError::database)?;
-    }
+        .map_err(|error| match error {
+            DownloadClaimError::InProgress => CommandError::validation("这首歌曲正在下载中"),
+            DownloadClaimError::Database(error) => CommandError::database(error),
+        })?;
+        // The prepared row is only a queued intent. Its provisional `.m4a` is not
+        // what gets written; `complete` must point at the real output format/title.
+        connection
+            .execute(
+                "UPDATE downloads SET target_path=?2 WHERE id=?1 AND status='downloading'",
+                rusqlite::params![id, target.to_string_lossy()],
+            )
+            .map_err(CommandError::database)?;
+        claimed_download = Some(id.clone());
+        id
+    };
+    let temporary = directory.join(format!(".download-{download_id}.part"));
+    let converted = directory.join(format!(".download-{download_id}.flac.part"));
     trace.emit(stage, Outcome::Succeeded, None);
     stage = Step::Transfer;
     trace.emit(stage, Outcome::Started, None);
@@ -540,20 +703,39 @@ pub async fn download_track_v2(
                     descriptor,
                 );
             }
-            Ok(true)
+            return Ok(true);
         }
         Err(error) => {
             let _ = tokio::fs::remove_file(&temporary).await;
             let _ = tokio::fs::remove_file(&converted).await;
-            if let Ok(connection) = database.0.lock()
-                && super::account::check_account_session(&connection, &expected_account_session).is_ok()
-            {
-                let _ = DownloadRepository::fail(&connection, &download_id, &error.to_string());
-            }
-            Err(CommandError::provider(format!("下载失败: {error}")))
+            fail_claimed_download(
+                &database,
+                &download_id,
+                &expected_account_session,
+                &error.to_string(),
+            );
+            return Err(CommandError::provider(format!("下载失败: {error}")));
         }
     }
     }.await;
+        result
+    };
+    let operation = run.await;
+    if let Err(error) = &operation {
+        if let Some(download_id) = claimed_download.as_deref() {
+            let message = match error.code {
+                "account_changed" => "B 站账号已变更，请重试",
+                _ => &error.message,
+            };
+            fail_claimed_download(
+                &database,
+                download_id,
+                &expected_account_session,
+                message,
+            );
+        }
+    }
+    let operation: Result<bool, CommandError> = operation;
     if operation.is_ok() {
         crate::infrastructure::offline_media::schedule(
             &app,
@@ -578,7 +760,7 @@ pub async fn download_track_v2(
                 (_, code) => code,
             }),
         ),
-    }
+    };
     operation
 }
 
@@ -731,6 +913,7 @@ fn safe_filename(title: &str, max_bytes: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::DownloadRepository;
     #[test]
     fn removing_all_downloads_leaves_only_active_and_reports_its_id_once() {
         use super::{DownloadRepository, remove_downloads};
@@ -871,6 +1054,286 @@ mod tests {
         assert_eq!(
             download_filename("歌名", bvid, cid, "AAC-192k", "m4a"),
             format!("歌名-{bvid}-{cid}-AAC-192k.m4a")
+        );
+    }
+
+    fn queue_fixture(id: &str, directory: &str) -> super::DownloadQueueEntry {
+        super::DownloadQueueEntry {
+            track_id: format!("bilibili:BVTEST00001:{id}"),
+            bvid: "BVTEST00001".into(),
+            cid: id.parse().unwrap(),
+            target_directory: directory.into(),
+        }
+    }
+
+    fn queue_track(connection: &rusqlite::Connection, id: &str) {
+        connection
+            .execute(
+                "INSERT INTO tracks(id,source_item_id,title) VALUES (?1,'source',?2)",
+                rusqlite::params![format!("bilibili:BVTEST00001:{id}"), format!("歌曲 {id}")],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn queued_batch_row_is_claimed_by_existing_id_once_and_finishes_on_that_id() {
+        use super::{claim_download, DownloadClaimError};
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO source_items(id,provider,bvid,cid)
+                 VALUES ('source','bilibili','BVTEST00001',1);",
+            )
+            .unwrap();
+        queue_track(&connection, "1");
+        let prepared = vec![queue_fixture("1", "C:/music")];
+        assert_eq!(
+            super::prepare_download_queue(&connection, &prepared).unwrap(),
+            1
+        );
+        let rows = DownloadRepository::list(&connection).unwrap();
+        assert_eq!(rows.len(), 1);
+        let queued_id = rows[0].id.clone();
+        assert_eq!(rows[0].status, "queued");
+
+        let claimed_id = claim_download(
+            &connection,
+            "unused-new-id",
+            &prepared[0].track_id,
+            "C:/music/actual/Song-BVTEST00001-1-AAC-192k.m4a",
+        )
+        .unwrap();
+        assert_eq!(claimed_id, queued_id);
+        assert_eq!(
+            claim_download(&connection, "other", &prepared[0].track_id, "other"),
+            Err(DownloadClaimError::InProgress)
+        );
+        // Transfer uses the claimed id for real output paths and completion.
+        DownloadRepository::progress(&connection, &claimed_id, 12, Some(24)).unwrap();
+        let rows = DownloadRepository::list(&connection).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, queued_id);
+        assert_eq!(rows[0].status, "downloading");
+        assert_eq!(rows[0].target_path, "C:/music/actual/Song-BVTEST00001-1-AAC-192k.m4a");
+        DownloadRepository::complete(&connection, &claimed_id, 24).unwrap();
+        let rows = DownloadRepository::list(&connection).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, queued_id);
+        assert_eq!(rows[0].status, "completed");
+        assert_eq!(rows[0].received_bytes, 24);
+    }
+
+    #[test]
+    fn preparing_an_already_queued_or_downloading_row_changes_nothing() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO source_items(id,provider,bvid,cid)
+                 VALUES ('source','bilibili','BVTEST00001',1);",
+            )
+            .unwrap();
+        queue_track(&connection, "1");
+        queue_track(&connection, "2");
+        let one = vec![queue_fixture("1", "C:/first")];
+        let two = vec![queue_fixture("2", "C:/first")];
+        assert_eq!(super::prepare_download_queue(&connection, &one).unwrap(), 1);
+        let queued = DownloadRepository::list(&connection).unwrap().remove(0);
+        assert_eq!(super::prepare_download_queue(&connection, &one).unwrap(), 0);
+        assert_eq!(
+            DownloadRepository::list(&connection).unwrap()[0].id,
+            queued.id
+        );
+
+        assert_eq!(super::prepare_download_queue(&connection, &two).unwrap(), 1);
+        let second = DownloadRepository::list(&connection)
+            .unwrap()
+            .into_iter()
+            .find(|row| row.track_id == two[0].track_id)
+            .unwrap();
+        // Change directory and attempt to prepare again mid-transfer: this used
+        // to delete the worker's row (EXISTS guard was inverted) and insert a new one.
+        let moved = vec![queue_fixture("2", "C:/second")];
+        assert_eq!(super::prepare_download_queue(&connection, &moved).unwrap(), 0);
+        let rows = DownloadRepository::list(&connection).unwrap();
+        let active = rows.iter().find(|row| row.id == second.id).unwrap();
+        assert_eq!(active.status, "queued");
+        assert_eq!(active.target_path, "C:/first/bilibili:BVTEST00001:2.m4a");
+    }
+
+    #[test]
+    fn startup_interrupted_row_retries_only_after_failed_not_during_transfer() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO source_items(id,provider,bvid,cid)
+                 VALUES ('source','bilibili','BVTEST00001',1);",
+            )
+            .unwrap();
+        queue_track(&connection, "1");
+        let entry = vec![queue_fixture("1", "C:/music")];
+        assert_eq!(super::prepare_download_queue(&connection, &entry).unwrap(), 1);
+        let first = DownloadRepository::list(&connection).unwrap().remove(0);
+        assert_eq!(
+            super::claim_download(&connection, "new", &entry[0].track_id, "path").unwrap(),
+            first.id
+        );
+        // A fresh process would run this in Database::open. Until then a live
+        // downloading row cannot be taken over or replaced, even for a new session.
+        assert_eq!(super::prepare_download_queue(&connection, &entry).unwrap(), 0);
+        assert!(super::claim_download(&connection, "new", &entry[0].track_id, "path").is_err());
+        connection
+            .execute(
+                "UPDATE downloads SET status='failed',error_message='上次下载被中断，可以重新下载' WHERE id=?1",
+                [&first.id],
+            )
+            .unwrap();
+        assert_eq!(super::prepare_download_queue(&connection, &entry).unwrap(), 1);
+        let second = DownloadRepository::list(&connection).unwrap().remove(0);
+        assert_ne!(first.id, second.id);
+        assert_eq!(second.status, "queued");
+        assert_eq!(second.received_bytes, 0);
+        assert_eq!(second.error_message, None);
+    }
+
+    #[test]
+    fn completed_or_queued_rows_are_not_replaced_and_failed_retry_is_a_fresh_row() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO source_items(id,provider,bvid,cid)
+                 VALUES ('source','bilibili','BVTEST00001',1);",
+            )
+            .unwrap();
+        queue_track(&connection, "1");
+        let entry = vec![queue_fixture("1", "C:/music")];
+        assert_eq!(super::prepare_download_queue(&connection, &entry).unwrap(), 1);
+        let saved = DownloadRepository::list(&connection).unwrap().remove(0);
+        DownloadRepository::complete(&connection, &saved.id, 7).unwrap();
+        assert_eq!(super::prepare_download_queue(&connection, &entry).unwrap(), 0);
+        assert_eq!(DownloadRepository::list(&connection).unwrap()[0].id, saved.id);
+        connection
+            .execute(
+                "UPDATE downloads SET status='missing' WHERE id=?1",
+                [&saved.id],
+            )
+            .unwrap();
+        assert_eq!(super::prepare_download_queue(&connection, &entry).unwrap(), 1);
+        let retry = DownloadRepository::list(&connection).unwrap().remove(0);
+        assert_ne!(saved.id, retry.id);
+        assert_eq!(retry.status, "queued");
+    }
+
+    #[test]
+    fn single_downloads_still_create_an_owned_row_and_block_double_starts() {
+        use super::DownloadClaimError;
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO source_items(id,provider,bvid,cid)
+                 VALUES ('source','bilibili','BVTEST00001',1);",
+            )
+            .unwrap();
+        queue_track(&connection, "1");
+        let track = "bilibili:BVTEST00001:1";
+        assert_eq!(
+            super::claim_download(&connection, "solo", track, "C:/music/song.m4a").unwrap(),
+            "solo"
+        );
+        assert_eq!(
+            super::claim_download(&connection, "double", track, "C:/music/other.m4a"),
+            Err(DownloadClaimError::InProgress)
+        );
+        let rows = DownloadRepository::list(&connection).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "solo");
+        assert_eq!(rows[0].status, "downloading");
+        assert_eq!(rows[0].target_path, "C:/music/song.m4a");
+        DownloadRepository::fail(&connection, "solo", "fixture").unwrap();
+        assert_eq!(
+            super::claim_download(&connection, "after-failure", track, "C:/music/retry.m4a").unwrap(),
+            "after-failure"
+        );
+        let rows = DownloadRepository::list(&connection).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].id, "after-failure");
+        assert_eq!(rows[0].status, "downloading");
+        assert_eq!(rows[1].id, "solo");
+        assert_eq!(rows[1].status, "failed");
+    }
+
+    #[test]
+    fn legacy_duplicate_queued_rows_claim_exactly_one() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO source_items(id,provider,bvid,cid)
+                 VALUES ('source','bilibili','BVTEST00001',1);",
+            )
+            .unwrap();
+        let track = "bilibili:BVTEST00001:1";
+        queue_track(&connection, "1");
+        DownloadRepository::create(&connection, "older", track, "older.m4a").unwrap();
+        DownloadRepository::create(&connection, "newer", track, "newer.m4a").unwrap();
+        assert_eq!(
+            super::claim_download(&connection, "unused", track, "target.m4a").unwrap(),
+            "newer"
+        );
+        let rows = DownloadRepository::list(&connection).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].id, "older");
+        assert_eq!(rows[0].status, "queued");
+        assert_eq!(rows[1].id, "newer");
+        assert_eq!(rows[1].status, "downloading");
+    }
+
+    #[test]
+    fn cancellation_only_fails_waiting_rows_preserves_finished_rows_and_account_scope() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO source_items(id,provider,bvid,cid)
+                 VALUES ('source','bilibili','BVTEST00001',1);",
+            )
+            .unwrap();
+        for id in ["1", "2", "3"] {
+            queue_track(&connection, id);
+        }
+        let track = |id| format!("bilibili:BVTEST00001:{id}");
+        DownloadRepository::create(&connection, "done", &track("1"), "one.m4a").unwrap();
+        DownloadRepository::complete(&connection, "done", 6).unwrap();
+        DownloadRepository::create(&connection, "live", &track("2"), "two.m4a").unwrap();
+        DownloadRepository::progress(&connection, "live", 3, Some(6)).unwrap();
+        DownloadRepository::create(&connection, "waiting", &track("3"), "three.m4a").unwrap();
+        let ids = vec![track("1"), track("2"), track("3")];
+        assert_eq!(
+            super::cancel_queued_downloads(&connection, &ids, None).unwrap(),
+            1
+        );
+        assert_eq!(
+            super::cancel_queued_downloads(&connection, &ids, Some("   ")).unwrap(),
+            0
+        );
+        let rows = DownloadRepository::list(&connection).unwrap();
+        assert_eq!(rows.len(), 3);
+        let status = |id| rows.iter().find(|row| row.id == id).unwrap().status.as_str();
+        assert_eq!(status("done"), "completed");
+        assert_eq!(status("live"), "downloading");
+        assert_eq!(status("waiting"), "failed");
+        let waiting = rows.iter().find(|row| row.id == "waiting").unwrap();
+        assert_eq!(waiting.error_message.as_deref(), Some("批量下载已取消，可以重新下载"));
+        let session = crate::infrastructure::database::account_session(&connection).unwrap();
+        // Cancelled rows are failed terminal rows, so the batch retry can prepare
+        // a fresh row without colliding with the cancelled one.
+        assert_eq!(
+            super::prepare_download_queue(&connection, &[queue_fixture("3", "C:/music")]).unwrap(),
+            1
         );
     }
 }

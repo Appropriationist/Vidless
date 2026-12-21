@@ -573,6 +573,7 @@ pub fn run() {
             interface::downloads::download_track_v2,
             interface::downloads::download_track,
             interface::downloads::download_queue_prepare,
+            interface::downloads::download_queue_cancel,
             interface::downloads::download_reveal_directory,
         ])
         .on_window_event(|window, event| {
