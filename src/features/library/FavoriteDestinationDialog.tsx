@@ -2,6 +2,8 @@ import {useEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Check, Heart, ListPlus, LoaderCircle, X} from '../../shared/icons'
 import {CollectionDialog} from '../../shared/CollectionDialog'
+import {LargeDialog} from '../../large-screen/LargeDialog'
+import {isLargeScreen} from '../../services/platform'
 import type {Playlist} from '../../domain/library'
 import type {Track} from '../../domain/track'
 import {accountEpoch} from '../../services/accountScope'
@@ -20,6 +22,7 @@ import {
 import {linkedFolderKey} from '../../services/linkedFolders'
 import {isPendingImportTrack} from '../../domain/importedPending'
 import {usePlayerStore} from '../player/playerStore'
+import {setFavoritePreference} from './favoriteIntent'
 import './favorite-destination.css'
 
 type Choice = 'favorites' | 'saved' | string
@@ -76,7 +79,14 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const createChoice = useRef<HTMLButtonElement>(null)
+  const outcomeButton = useRef<HTMLButtonElement>(null)
   const alive = useRef(true)
+  // State updates are asynchronous: two taps dispatched before React re-renders
+  // must still share one write lock, otherwise "仅喜欢" and a playlist could
+  // both run save/toggle concurrently.
+  const running = useRef(false)
+  const wasCreating = useRef(false)
   useEffect(() => {
     alive.current = true
     return () => {
@@ -84,8 +94,17 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
     }
   }, [])
   useEffect(() => {
-    if (page === 'create' && input.current) input.current.focus({preventScroll: true})
+    if (page === 'create') {
+      wasCreating.current = true
+      input.current?.focus({preventScroll: true})
+    } else if (wasCreating.current) {
+      wasCreating.current = false
+      createChoice.current?.focus({preventScroll: true})
+    }
   }, [page])
+  useEffect(() => {
+    if (added) outcomeButton.current?.focus({preventScroll: true})
+  }, [added])
 
   const refresh = async () => {
     await Promise.all(['playlists', 'library', 'home-recent'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
@@ -100,6 +119,9 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
     }
     const result = await toggleStoredFavorite(saved.id)
     if (!current()) return result
+    // The backend returns the stored state after toggling. A false answer means
+    // the heart is still dark: never present that as a completed "喜欢".
+    if (value && result !== true) throw new Error('红心没有保存成功，请重试。')
     syncLiked(saved, result)
     return result
   }
@@ -127,7 +149,8 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
   }
 
   const finish = async (choice: Choice, playlistName?: string) => {
-    if (pending) return
+    if (running.current) return
+    running.current = true
     setPending(true)
     setError('')
     try {
@@ -137,7 +160,11 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
       setNotice('正在保存…')
       if (choice === 'favorites') {
         const liked = await commitLiked(true, saved)
-        if (!current()) return
+        if (!current() || liked !== true) return
+        // Remember only the explicit "仅喜欢" choice, and only after the red
+        // heart was actually confirmed by the store. Joining/creating a
+        // playlist or cancelling must never change the remembered choice.
+        setFavoritePreference('favorites')
         await refresh()
         setAdded({playlist: FAVORITES_PLAYLIST_ID, liked, name: '我喜欢'})
         return
@@ -153,7 +180,7 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
       }
       if (!id || id === FAVORITES_PLAYLIST_ID) {
         const liked = await commitLiked(true, saved)
-        if (!current()) return
+        if (!current() || liked !== true) return
         await refresh()
         setAdded({playlist: FAVORITES_PLAYLIST_ID, liked, name: '我喜欢'})
         return
@@ -172,7 +199,7 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
       // Hearting from here also means "喜欢": a song put in a custom playlist
       // must still appear under 我喜欢 so the heart stays truthful.
       const liked = await commitLiked(true, saved)
-      if (!current()) return
+      if (!current() || liked !== true) return
       await refresh()
       setAdded({playlist: id, liked, name: targetName || target?.name || '歌单'})
     } catch (cause) {
@@ -181,30 +208,43 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
         setError(`收藏没有完成：${commandErrorMessage(cause)}`)
       }
     } finally {
+      running.current = false
       if (current()) setPending(false)
     }
   }
 
+  const outcome = added ? (
+    <>
+      <div className="favorite-outcome" role="status">
+        <span className="favorite-outcome-art" aria-hidden="true">
+          <Heart size={26} fill="currentColor" />
+        </span>
+        <strong>{added.playlist === FAVORITES_PLAYLIST_ID ? '已添加到「我喜欢」' : `已喜欢，并加入「${added.name}」`}</strong>
+        <p>
+          {added.playlist === FAVORITES_PLAYLIST_ID
+            ? '红心已点亮。这首歌已进入音乐库的歌单，下次想取消喜欢，再点一次红心即可。'
+            : '红心已点亮。在音乐库 → 歌单里可以随时找到它；在「我喜欢」里也能看到这首歌。'}
+        </p>
+      </div>
+      <footer className="favorite-dialog-footer">
+        <button ref={outcomeButton} type="button" className="ui-btn ui-btn-primary" onClick={() => onDone(added.liked)}>
+          <Check size={16} />
+          好的
+        </button>
+      </footer>
+    </>
+  ) : null
+
   if (added) {
+    if (isLargeScreen)
+      return (
+        <LargeDialog title="收藏成功" onClose={() => onDone(added.liked)} className="favorite-destination-dialog">
+          {outcome}
+        </LargeDialog>
+      )
     return (
       <CollectionDialog title="收藏成功" onClose={() => onDone(added.liked)} className="favorite-destination-dialog" mobileSheet>
-        <div className="favorite-outcome" role="status">
-          <span className="favorite-outcome-art" aria-hidden="true">
-            <Heart size={26} fill="currentColor" />
-          </span>
-          <strong>{added.playlist === FAVORITES_PLAYLIST_ID ? '已添加到「我喜欢」' : `已喜欢，并加入「${added.name}」`}</strong>
-          <p>
-            {added.playlist === FAVORITES_PLAYLIST_ID
-              ? '红心已点亮。这首歌已进入音乐库的歌单，下次想取消喜欢，再点一次红心即可。'
-              : '红心已点亮。在音乐库 → 歌单里可以随时找到它；在「我喜欢」里也能看到这首歌。'}
-          </p>
-        </div>
-        <footer className="favorite-dialog-footer">
-          <button type="button" className="ui-btn ui-btn-primary" onClick={() => onDone(added.liked)}>
-            <Check size={16} />
-            好的
-          </button>
-        </footer>
+        {outcome}
       </CollectionDialog>
     )
   }
@@ -216,9 +256,8 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
     if (!pending) onCancel()
   }
 
-  return (
-    <CollectionDialog title="喜欢这首歌" onClose={close} canClose={() => !pending} className="favorite-destination-dialog" mobileSheet>
-      <div className="favorite-destination">
+  const body = (
+      <div className="favorite-destination" aria-busy={pending || undefined}>
         <p className="favorite-destination-lead">
           <Heart size={17} fill="currentColor" />
           <span>
@@ -227,7 +266,7 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
           </span>
         </p>
         <div className="favorite-options">
-          <button type="button" className="favorite-option" disabled={pending} onClick={() => void finish('favorites')}>
+          <button type="button" className="favorite-option" data-dialog-autofocus data-focus="favorite-only" disabled={pending} onClick={() => void finish('favorites')}>
             <span className="favorite-option-art" aria-hidden="true">
               <Heart size={19} fill="currentColor" />
             </span>
@@ -238,7 +277,7 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
           </button>
           {page === 'choose' ? (
             <>
-              <button type="button" className="favorite-option" disabled={pending} onClick={() => setPage('create')}>
+              <button ref={createChoice} type="button" className="favorite-option" data-focus="favorite-new" disabled={pending} onClick={() => setPage('create')}>
                 <span className="favorite-option-art" aria-hidden="true">
                   <ListPlus size={19} />
                 </span>
@@ -251,7 +290,7 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
                 <div className="favorite-existing">
                   <p>加入已有歌单</p>
                   {lists.map(playlist => (
-                    <button key={playlist.id} type="button" className="favorite-option favorite-option-compact" disabled={pending} onClick={() => void finish(playlist.id)}>
+                    <button key={playlist.id} type="button" className="favorite-option favorite-option-compact" data-focus={`favorite-playlist-${playlist.id}`} disabled={pending} onClick={() => void finish(playlist.id)}>
                       <span className="favorite-option-art" aria-hidden="true">
                         <Heart size={16} />
                       </span>
@@ -263,7 +302,7 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
                   ))}
                   {canLinked &&
                     folders.map(folder => (
-                      <button key={folder.id} type="button" className="favorite-option favorite-option-compact" disabled={pending} onClick={() => void finish(folder.id)}>
+                      <button key={folder.id} type="button" className="favorite-option favorite-option-compact" data-focus={`favorite-folder-${folder.id}`} disabled={pending} onClick={() => void finish(folder.id)}>
                         <span className="favorite-option-art" aria-hidden="true">
                           <ListPlus size={16} />
                         </span>
@@ -318,15 +357,29 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
             {error}
           </p>
         )}
-        {!added && (
-          <footer className="favorite-dialog-footer">
-            <button type="button" className="ui-btn ui-btn-ghost" disabled={pending} onClick={close}>
-              <X size={16} />
-              取消
-            </button>
-          </footer>
-        )}
+        <footer className="favorite-dialog-footer">
+          <button type="button" className="ui-btn ui-btn-ghost" disabled={pending} onClick={close}>
+            <X size={16} />
+            取消
+          </button>
+        </footer>
       </div>
+  )
+  if (isLargeScreen)
+    return (
+      <LargeDialog
+        title="喜欢这首歌"
+        onClose={close}
+        className="favorite-destination-dialog"
+        dismissible={!pending}
+        initialFocus={panel => panel.querySelector<HTMLElement>('[data-dialog-autofocus]')}
+      >
+        {body}
+      </LargeDialog>
+    )
+  return (
+    <CollectionDialog title="喜欢这首歌" onClose={close} canClose={() => !pending} className="favorite-destination-dialog" mobileSheet>
+      {body}
     </CollectionDialog>
   )
 }

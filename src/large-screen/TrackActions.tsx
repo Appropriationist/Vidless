@@ -19,6 +19,7 @@ import {LargeDialog} from './LargeDialog'
 import {LargeLyricSearch} from './LyricSearch'
 import {MetadataDialog} from '../features/library/MetadataDialog'
 import {prepareEditableTrack} from '../features/library/editableTrack'
+import {useFavoriteIntent, useFavoriteLiked} from '../features/library/favoriteIntent'
 
 export type LinkedTrackActions = {openParts: () => void; remove: () => void}
 
@@ -90,6 +91,14 @@ export function LargeTrackActions({
   const [removing, setRemoving] = useState(false)
   const [editor, setEditor] = useState<{track: Track; lyrics: boolean}>()
   const editRequest = useRef(0)
+  // The shared favorite session is the truth after the destination dialog
+  // confirms a like; the menu's own `track.liked` snapshot can be stale while
+  // the queue/library row is updated, or after the person unlikes in another
+  // surface. The heart label and filled state therefore read the same store as
+  // the player and library. `pendingKeys` gives immediate feedback while a
+  // write is in flight (the large target also dims via aria-busy).
+  const liked = useFavoriteLiked(track),
+    favoritePending = useFavoriteIntent(state => Boolean(state.pendingKeys[`car-menu:${track.id}`]))
   useEffect(
     () => () => {
       ++editRequest.current
@@ -177,9 +186,18 @@ export function LargeTrackActions({
         {page === 'menu' ? (
           <>
             {!track.resolveParts && playlistId !== FAVORITES_PLAYLIST_ID && (
-              <button disabled={busy} onClick={() => void run(() => onFavorite(track))}>
-                <Heart />
-                {track.liked ? '取消喜欢' : '喜欢'}
+              <button
+                type="button"
+                className={liked ? 'large-track-favorite liked' : 'large-track-favorite'}
+                data-liked={liked ? 'true' : undefined}
+                data-focus="track-action-favorite"
+                aria-pressed={liked}
+                aria-busy={favoritePending || undefined}
+                disabled={busy}
+                onClick={() => void run(() => onFavorite(track))}
+              >
+                <Heart fill={liked ? 'currentColor' : 'none'} />
+                {liked ? '取消喜欢' : '喜欢'}
               </button>
             )}
 
@@ -321,7 +339,7 @@ export function LargeTrackActions({
               ))}
             {playlists.isPending && <p role="status">正在读取歌单…</p>}
             {(playlists.error || detail.error) && <p role="alert">{commandErrorMessage(playlists.error || detail.error)}</p>}
-            <button onClick={() => setPage('menu')}>返回歌曲操作</button>
+            <button type="button" onClick={() => setPage('menu')}>返回歌曲操作</button>
           </>
         )}
         {error && (

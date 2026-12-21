@@ -62,6 +62,7 @@ test('a like always opens the shared destination dialog; an unlike stays one cli
   assert.match(dialog, /changeLinkedVideo\(target\.biliFolderId, saved\.source\.bvid, true\)/)
   assert.match(dialog, /setNotice\('这是多 P 视频，请回到列表点开对应分 P 后再加入歌单。'\)/)
   assert.match(dialog, /onDone: \(liked: boolean\) => void/)
+  assert.match(dialog, /LargeDialog/)
   // Cancel is explicit and does not call any write API.
   assert.match(dialog, /const close = \(\) => \{\s*if \(!pending\) onCancel\(\)\s*\}/)
 })
@@ -80,8 +81,9 @@ test('all heart entry points route unliked clicks through the shared favorite di
   assert.match(search, /confirmLiked\(stored\.id, liked\)/)
   assert.match(host, /useFavoriteIntent\(state => state\.pending\)/)
   assert.match(host, /<FavoriteDestinationDialog key=\{favorite\.track\.id\} track=\{favorite\.track\} onDone=\{finishFavorite\} onCancel=\{cancelFavorite\} \/>/)
-  assert.match(large, /setFavoriteTarget\(row\)/)
-  assert.match(large, /<FavoriteDestinationDialog\s+key=\{favoriteTarget\.id\}/)
+  assert.match(large, /favoritePending\?\.openDialog/)
+  assert.match(large, /<FavoriteDestinationDialog\s+key=\{favoritePending\.track\.id\}/)
+  assert.match(large, /beginFavorite\(\{\.\.\.row, liked: false\}, pendingKey\)/)
   assert.doesNotMatch(host, /toggleStoredFavorite/)
 })
 

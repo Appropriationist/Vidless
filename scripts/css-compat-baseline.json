@@ -480,10 +480,10 @@
           "count": 1
         },
         "css-aspect-ratio": {
-          "count": 20
+          "count": 19
         },
         "css-color-mix": {
-          "count": 10
+          "count": 9
         },
         "css-env-function": {
           "count": 7
@@ -498,7 +498,7 @@
           "count": 1
         },
         "css-math-functions": {
-          "count": 56
+          "count": 51
         },
         "css-not-sel-list": {
           "count": 21
@@ -510,7 +510,7 @@
           "count": 2
         },
         "flexbox-gap": {
-          "count": 42
+          "count": 40
         },
         "viewport-unit-variants": {
           "count": 1

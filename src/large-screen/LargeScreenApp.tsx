@@ -36,6 +36,7 @@ import {LargeSettings} from './Settings'
 import {HistoryDeleteDialog} from '../features/library/HistoryDeleteDialog'
 import {LargeTrackActions, type LinkedTrackActions} from './TrackActions'
 import {FavoriteDestinationDialog} from '../features/library/FavoriteDestinationDialog'
+import {beginFavorite, clearFavoritePending, hasFavoriteOnlyPreference, quickFavorite, useFavoriteIntent} from '../features/library/favoriteIntent'
 import {LargeOffline} from './Offline'
 import {currentDisplayVersion} from '../shared/version'
 import {PluginSettings} from '../features/settings/PluginSettings'
@@ -77,7 +78,7 @@ export function LargeScreenApp() {
   const [queueOpen, setQueueOpen] = useState(false),
     [menu, setMenu] = useState<{track: Track; playlistId?: string; queue?: boolean; recent?: boolean; visibilityScope?: string; replaceVideo?: () => void; linked?: LinkedTrackActions}>(),
     [sleep, setSleep] = useState(false)
-  const [favoriteTarget, setFavoriteTarget] = useState<Track>()
+  const favoritePending = useFavoriteIntent(state => state.pending)
   const [historyDelete, setHistoryDelete] = useState<Track[]>()
   const current = usePlayerStore(s => s.current),
     queue = usePlayerStore(s => s.queue)
@@ -252,27 +253,49 @@ export function LargeScreenApp() {
     }
   }
   /**
-   * Car edition's heart:
-   * - a lit heart un-likes immediately (same action the menu used before);
-   * - an unlit heart asks where the song should go. The shared
-   *   FavoriteDestinationDialog owns the write and returns the final state.
+   * Car edition's heart uses the shared intent. A lit heart un-likes at once;
+   * an unliked heart opens the destination confirmation unless the person
+   * previously chose "仅喜欢" explicitly. A remembered quick-like never opens
+   * the action menu, so its dialog cannot paint beneath a portal. A failed
+   * quick write reports the error and leaves the heart unlit for retry.
    */
   const favoriteCurrent = () => {
     if (current) askFavorite(current)
   }
-  const askFavorite = (track: Track) => {
+  const askFavorite = (track: Track, pendingKey = `car-menu:${track.id}`) => {
     const latest = usePlayerStore.getState().queue.find(item => item.id === track.id)
     const row = latest ? {...track, ...latest} : track
     if (row.liked) {
       void favorite(row).catch(e => setActionError(commandErrorMessage(e)))
       return
     }
-    setFavoriteTarget(row)
+    if (hasFavoriteOnlyPreference()) {
+      if (toggling.current) return
+      toggling.current = true
+      setMenu(undefined)
+      void quickFavorite(row).then(saved => {
+        const updated = {...row, ...saved, liked: true}
+        usePlayerStore.getState().updateTrack(updated)
+        syncTrackPreference(updated.id, true)
+        void Promise.all(['library', 'playlists', 'home-recent'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
+      }).catch(e => setActionError(`收藏失败：${commandErrorMessage(e)}`)).finally(() => {toggling.current = false})
+      return
+    }
+    // Menu/modal use the same portal layer. Close the menu before mounting the
+    // confirmation in this commit so it can never paint behind an open menu.
+    setMenu(undefined)
+    if (beginFavorite({...row, liked: false}, pendingKey) === false) {
+      // Shared intent owns the pending row; its dialog callback returns here.
+    }
   }
   const finishFavorite = (liked: boolean) => {
-    if (liked && favoriteTarget) syncTrackPreference(favoriteTarget.id, true)
-    setFavoriteTarget(undefined)
-    void Promise.all(['library', 'playlists', 'home-recent'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
+    const target = favoritePending?.track
+    if (liked && target) {
+      usePlayerStore.getState().updateTrack({...target, liked: true})
+      syncTrackPreference(target.id, true)
+      void Promise.all(['library', 'playlists', 'home-recent'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
+    }
+    clearFavoritePending(favoritePending?.pendingKey)
   }
   const showMenu = (track: Track, visibilityScope?: string, replaceVideo?: () => void) => setMenu({track, visibilityScope, replaceVideo})
   const activePlaylist = route.kind === 'playlist' ? route.playlist : route.kind === 'player' ? route.previewFrom : undefined
@@ -318,9 +341,12 @@ export function LargeScreenApp() {
           <small className="large-version">{currentDisplayVersion}</small>
         </nav>
         <main ref={main} className={pluginId ? 'large-main plugin-detail-stage' : 'large-main'} hidden={Boolean(embeddedView)} aria-label="内容区">
-          {route.kind !== 'player' && route.kind !== 'search' && !extensionsDetail && (
+          {/* Home is content-first: the rail already carries account/sync entry
+              (设置, with attention badge), so the disabled back/account row is
+              only rendered on pages where it has a job. */}
+          {route.kind !== 'player' && route.kind !== 'search' && route.kind !== 'home' && !extensionsDetail && (
             <div className="large-topbar">
-              <button className="large-icon" aria-label="返回上一页" disabled={route.kind === 'home' && !history.current.length} onClick={() => back()}>
+              <button className="large-icon" aria-label="返回上一页" disabled={!history.current.length} onClick={() => back()}>
                 <ArrowLeft />
               </button>
               <button className={attention ? 'large-sync attention' : 'large-sync'} onClick={() => navigate({kind: 'settings'})}>
@@ -439,12 +465,12 @@ export function LargeScreenApp() {
           />
         )}
         <LargeDownloadDialogHost />
-        {favoriteTarget && (
+        {favoritePending?.openDialog && (
           <FavoriteDestinationDialog
-            key={favoriteTarget.id}
-            track={favoriteTarget}
+            key={favoritePending.track.id}
+            track={favoritePending.track}
             onDone={finishFavorite}
-            onCancel={() => setFavoriteTarget(undefined)}
+            onCancel={() => clearFavoritePending(favoritePending.pendingKey)}
           />
         )}
         <ExtensionTools />
@@ -552,15 +578,15 @@ function ResumeCard({navigate}: {readonly navigate: (r: Route) => void}) {
     progress = usePlayerStore(s => s.progressSeconds),
     status = usePlayerStore(s => s.status)
   return (
-    <section className="large-resume large-surface">
-      <Artwork adaptAspect src={current?.coverUrl} />
-      <div>
-        <small>{current ? `上次听到 ${formatDuration(progress)}` : '你的音乐世界'}</small>
-        <h2>{current?.displayTitle || current?.title || '从喜欢的歌开始'}</h2>
+    <section className={current ? 'large-resume large-surface' : 'large-resume large-resume-empty large-surface'} data-resume-state={current ? 'current' : 'empty'}>
+      <Artwork variant="thumbnail" adaptAspect src={current?.coverUrl} />
+      <div className="large-resume-copy">
+        <small className="large-resume-kicker">{current ? `上次听到 ${formatDuration(progress)}` : '你的音乐世界'}</small>
+        <h2 title={current?.displayTitle || current?.title || undefined}>{current?.displayTitle || current?.title || '从喜欢的歌开始'}</h2>
         <p>{current?.artist || current?.source.uploaderName || '搜索、收藏，或同步已有音乐库'}</p>
       </div>
       <button
-        className="large-primary"
+        className="large-primary large-resume-action"
         data-focus="resume"
         data-primary-focus
         onClick={() => {
@@ -571,7 +597,7 @@ function ResumeCard({navigate}: {readonly navigate: (r: Route) => void}) {
         }}
       >
         <Play fill="currentColor" />
-        {current ? (status === 'playing' ? '正在播放' : '继续播放') : '寻找音乐'}
+        <span>{current ? (status === 'playing' ? '正在播放' : '继续播放') : '寻找音乐'}</span>
       </button>
     </section>
   )

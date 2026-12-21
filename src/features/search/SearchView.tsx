@@ -29,7 +29,7 @@ import {LoadMore} from '../../shared/LoadMore'
 import {Artwork} from '../../shared/Artwork'
 import {VideoPartsList} from '../library/VideoPartsList'
 import {chooseTrackPlaylist, chooseVideoPlaylist} from '../library/trackActionStore'
-import {beginFavorite, confirmLiked, useFavoriteIntent} from '../library/favoriteIntent'
+import {beginFavorite, confirmLiked, hasFavoriteOnlyPreference, quickFavorite, useFavoriteIntent} from '../library/favoriteIntent'
 import {SongList} from './SongList'
 import {pickVersionPart} from './versionPart'
 import type {CatalogSong, SongVersion} from '../../domain/bilibili'
@@ -186,6 +186,28 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
     const key = `search-part:${track.id}`
     if (favoritePending[key]) return
     if (!likedNow) {
+      if (hasFavoriteOnlyPreference()) {
+        useFavoriteIntent.setState(value => ({pendingKeys: {...value.pendingKeys, [key]: true}}))
+        try {
+          const saved = await quickFavorite({...track, liked: false})
+          setUnlikedHere(value => {
+            const copy = {...value}
+            delete copy[track.id]
+            return copy
+          })
+          usePlayerStore.getState().updateTrack({...track, ...saved, liked: true})
+          await Promise.all(['library', 'playlists', 'home-recent'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
+        } catch (error) {
+          setActionNotice({kind: 'error', text: `收藏失败：${commandErrorMessage(error)}`})
+        } finally {
+          useFavoriteIntent.setState(value => {
+            const pendingKeys = {...value.pendingKeys}
+            delete pendingKeys[key]
+            return {pendingKeys}
+          })
+        }
+        return
+      }
       beginFavorite({...track, liked: false}, key)
       return
     }

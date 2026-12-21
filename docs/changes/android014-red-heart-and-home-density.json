@@ -1,0 +1,10 @@
+{
+  "kind": "fixed",
+  "platforms": [
+    "android",
+    "android-large",
+    "windows"
+  ],
+  "summary": "红心只在明确的仅喜欢保存成功后记住，车机首页减负、手机补足触控热区",
+  "detail": "0.1.4 Android versionCode10400 build1. Shared favoriteIntent remembered favorites after confirmed explicit selection only, quickFavorite serialized and authoritative failures throw; car uses LargeDialog z300 and closes menu before opening; phone and PC shared hosts use preference; mobile.css only mobile target touch44. Car shell hides topbar only home, horizontal compact resume. Success: Rust libs freshly embedded0.1.4.1, apk verified second baseline. No Windows binary rebuilt; its current manifest remains0.1.3, package.json0.1.4 for future only. Download queue old bug investigated but attempted fix reverted due regressions, documented known unfixed. No real device or foreground window verification performed for this0.1.4 build."
+}

@@ -2,6 +2,11 @@
    phone/desktop clients. Only density and input navigation are edition-specific. */
 :root[data-layout="large"] { --large-scale:1;--text-multiplier:var(--large-scale);--large-lyric-scale:1;--large-target:calc(54px * var(--large-scale));font-size:calc(16px * var(--large-scale)); }
 html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large"] #root { min-width:0;width:100%;height:100%;overflow:hidden; }
+/* WebView font boosting / text autosizing must not inflate the car shell: it
+   pushed nav labels and the resume action over their layout tracks. Keep the
+   viewport's CSS pixels authoritative; --text-scale / --large-scale still
+   change type explicitly through the design tokens. */
+html[data-layout="large"],html[data-layout="large"] body { -webkit-text-size-adjust:100%;text-size-adjust:100%; }
 [data-layout="large"] button,[data-layout="large"] summary { cursor:pointer;touch-action:manipulation; }
 [data-layout="large"] :is(button,input,summary,a):focus-visible { outline:3px solid var(--cyan);outline-offset:3px;box-shadow:0 0 0 6px color-mix(in srgb,var(--cyan) 10%,transparent); }
 [data-layout="large"] button:disabled { opacity:.4;cursor:default; }
@@ -39,23 +44,55 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 [data-layout="large"] .large-primary { color:var(--base);background:var(--cyan);font-weight:650;white-space:nowrap; }
 [data-layout="large"] .large-primary:hover { background:color-mix(in srgb,var(--cyan) 85%,var(--panel-raised));color:var(--base); }
 [data-layout="large"] .large-icon { padding:0;min-width:var(--large-target);width:var(--large-target);height:var(--large-target); }
-.large-home-top { display:grid;grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr);gap:22px; }
-.large-resume { display:flex;align-items:center;gap:26px;padding:26px;position:relative;overflow:hidden; }
-.large-resume>.artwork { flex:none;width:clamp(112px,13vw,172px);height:clamp(112px,13vw,172px);border-radius:16px;box-shadow:0 12px 30px #0002; }
-.large-resume>div { min-width:0; }
-.large-resume h2 { font-size:var(--text-22);margin:12px 0 8px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; }
-@supports (font-size: clamp(1px, 1vw, 2px)) {
-  .large-resume h2 { font-size:clamp(var(--text-22), calc(2.2vw * var(--text-multiplier, 1) * var(--text-scale, 1)), var(--text-30)); }
+/* Car home. The original large-screen hierarchy is artwork/title on the left,
+   shortcuts on the right, then playlists and recent songs. Keep that order,
+   with calmer chrome: the resume card is one compact horizontal row
+   (artwork · three-line copy · primary action), never a two-row grid. The
+   explicit tracks and min-width:0 on the copy are what keep the title from
+   being crushed into a one-character column at car DPI or with enlarged
+   text: the artwork never grows, the action never shrinks, and only the copy
+   ellipsizes. Type uses the existing --text tokens, so the car size setting,
+   text scale and the project text-scale audit all keep working. */
+.large-home-top { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:stretch; }
+.large-home .large-resume { display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;column-gap:18px;row-gap:0;height:auto;min-height:120px;padding:16px 18px;position:relative;overflow:hidden; }
+.large-home .large-resume>.artwork { grid-column:1;grid-row:1;flex:none;width:88px;height:88px;margin-right:0;border-radius:14px;box-shadow:0 6px 16px #0002;background:var(--panel-raised); }
+.large-home .large-resume>.artwork[data-artwork-wide] { width:104px;height:66px;background:var(--panel-raised); }
+.large-home .large-resume>.artwork[data-artwork-fit="natural"] img { object-fit:contain; }
+.large-home .large-resume>.large-resume-copy { grid-column:2;grid-row:1;align-self:center;min-width:0;width:auto;overflow:hidden; }
+.large-home .large-resume small { display:block;color:var(--muted);font-size:var(--text-13);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.large-home .large-resume h2 { display:block;margin:3px 0 0;color:var(--ink);font-size:var(--text-21);font-weight:650;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.large-home .large-resume p { margin:3px 0 0;color:var(--muted);font-size:var(--text-14);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.large-home .large-resume>button { grid-column:3;grid-row:1;justify-self:end;align-self:center;flex:none;width:auto;min-width:0;max-width:none;min-height:48px;height:auto;margin:0;padding:11px 20px;border-radius:14px;font-size:var(--text-16);line-height:1.2; }
+.large-home .large-resume>button svg { flex:none;width:18px;height:18px; }
+.large-home .large-home-shortcuts { display:grid;grid-auto-rows:1fr;gap:10px;min-width:0; }
+[data-layout="large"] .large-home .large-home-shortcuts>button { display:inline-grid;grid-template-columns:24px auto;align-items:center;justify-content:flex-start;column-gap:12px;min-width:212px;min-height:52px;padding:10px 16px;border:1px solid var(--line);border-radius:16px;text-align:left;background:var(--panel);color:var(--ink); }
+[data-layout="large"] .large-home .large-home-shortcuts>button>svg { width:24px;height:24px;color:var(--brand-accent); }
+[data-layout="large"] .large-home .large-home-shortcuts>button:last-child>svg { color:var(--cyan); }
+.large-home-shortcuts span { min-width:0; }
+.large-home-shortcuts strong { display:block;color:inherit;font-size:var(--text-16);font-weight:600;line-height:1.35;white-space:nowrap; }
+.large-home .large-section-heading { margin:16px 0 10px; }
+.large-home .large-section-heading button { min-height:44px;padding:8px 14px; }
+.large-home-playlists .large-card strong { margin-top:10px; }
+.large-home-playlists .large-card small { margin-top:4px; }
+@media(max-width:1100px) {
+ .large-home-top { gap:14px; }
+ .large-home .large-resume { column-gap:14px;min-height:104px;padding:13px 14px; }
+ .large-home .large-resume>.artwork { width:76px;height:76px;border-radius:12px; }
+ .large-home .large-resume>.artwork[data-artwork-wide] { width:88px;height:56px; }
+ .large-home .large-resume h2 { font-size:var(--text-19); }
+ .large-home .large-resume>button { padding:10px 16px;font-size:var(--text-15); }
+ [data-layout="large"] .large-home .large-home-shortcuts>button { min-width:176px; }
 }
-.large-resume p { color:var(--muted);font-size:var(--text-rem-0-95);margin:0 0 18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-.large-resume small { color:var(--muted);font-size:var(--text-rem-0-82); }
-.large-home-shortcuts { display:grid;gap:14px; }
-[data-layout="large"] .large-home-shortcuts>button { display:flex;justify-content:flex-start;text-align:left;border:1px solid var(--line);border-radius:20px;padding:20px;gap:18px;background:color-mix(in srgb,var(--panel) 70%,transparent); }
-.large-home-shortcuts>button>svg { color:var(--brand-accent);width:28px;height:28px; }
-.large-home-shortcuts>button:last-child>svg { color:var(--cyan); }
-.large-home-shortcuts span { display:grid;gap:8px; }
-.large-home-shortcuts strong { color:var(--ink);font-size:var(--text-rem-1-1); }
-.large-home-shortcuts small { color:var(--muted);font-size:var(--text-rem-0-85); }
+@media(max-height:560px) {
+ .large-shell.home-open>.large-main { padding-top:12px;padding-bottom:16px; }
+ .large-home .large-resume { min-height:100px;padding:11px 16px; }
+ .large-home .large-resume>.artwork { width:78px;height:78px; }
+ .large-home .large-resume>.artwork[data-artwork-wide] { width:96px;height:60px; }
+ .large-home .large-resume h2 { font-size:var(--text-20); }
+ .large-home .large-home-shortcuts { gap:8px; }
+ [data-layout="large"] .large-home .large-home-shortcuts>button { min-height:46px;padding:8px 16px; }
+ .large-home .large-section-heading { margin:10px 0 8px; }
+}
 .large-section-heading { display:flex;justify-content:space-between;align-items:center;margin:26px 0 16px; }
 .large-section-heading h2 { margin:0;font-size:var(--text-rem-1-3);letter-spacing:-.025em; }
 .large-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px; }
@@ -307,8 +344,8 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 :root[data-theme="light"] .large-surface,:root[data-theme="light"] .large-home-shortcuts>button { background:var(--panel); }
 :root[data-theme="light"] .large-dock,:root[data-theme="light"] .large-dialog { background:var(--panel); }
 @media(min-width:1800px) { .large-shell { grid-template-columns:210px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 116px; }.large-main { padding-left:52px;padding-right:52px; }.large-nav { padding:36px 22px; }.large-nav-items>button { font-size:var(--text-rem-1-2);min-height:76px!important; }.large-grid { grid-template-columns:repeat(5,minmax(0,1fr));gap:30px; }.large-player-body { max-width:1600px;width:100%;margin:0 auto; }.large-player-cover { width:350px;height:350px; } }
-@media(max-width:1100px) { .large-shell { grid-template-columns:130px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 86px; }.large-nav { padding:16px 9px; }.large-brand span { font-size:var(--text-15); }.large-brand img { width:28px;height:28px; }.large-nav-items>button { gap:10px!important;padding:14px 10px!important; }.large-main { padding:12px 24px 28px; }.large-dock { --dock-transport-spacing:8px;padding:9px 20px;grid-column-gap:16px; }.large-controls { gap:8px; }.large-home-top { gap:16px;grid-template-columns:minmax(0,1.7fr) minmax(190px,1fr); }.large-resume { gap:18px;padding:20px; }.large-home-shortcuts>button { padding:16px!important;gap:12px!important; }.large-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px; }.large-player { padding:12px 24px 18px; }.large-player { --large-player-gap:28px; }.large-player-cover { width:190px;height:190px; }.large-player-extras { flex-wrap:wrap;gap:0; }.large-lyrics { gap:12px; }.large-player-title h1 { margin-top:18px; }.large-dock-actions>button:first-child { display:none; } }
-@media(max-height:650px) { .large-nav { padding-top:12px; }.large-brand { margin-bottom:12px!important; }.large-nav-items { gap:4px; }.large-nav-items>button { min-height:54px!important; }.large-version { font-size:var(--text-11);padding-top:8px; }.large-topbar { margin-bottom:4px; }.large-page-heading { margin:0 0 20px; }.large-page-heading p { margin-top:6px; }.large-resume { padding:18px; }.large-resume>.artwork { width:108px;height:108px; }.large-resume h2 { font-size:var(--text-23);margin-top:6px; }.large-resume p { margin-bottom:10px; }.large-player-cover { width:150px;height:150px; }.large-player-title h1 { margin:14px 0 6px;font-size:var(--text-23); }.large-player-title p { margin-bottom:8px; }.large-player .large-play { width:62px;height:62px; }.large-player .large-progress { margin:6px 0 10px; }.large-player-header button { min-height:48px; }.large-lyrics { gap:8px; }.large-lyric-window>.large-lyric-line { min-height:44px!important;font-size:calc(22px * var(--large-lyric-scale))!important; }.large-video { max-height:220px; }.large-video.expanded { max-height:none; } }
+@media(max-width:1100px) { .large-shell { grid-template-columns:130px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 86px; }.large-nav { padding:16px 9px; }.large-brand span { font-size:var(--text-15); }.large-brand img { width:28px;height:28px; }.large-nav-items>button { gap:10px!important;padding:14px 10px!important; }.large-main { padding:12px 24px 28px; }.large-dock { --dock-transport-spacing:8px;padding:9px 20px;grid-column-gap:16px; }.large-controls { gap:8px; }.large-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px; }.large-player { padding:12px 24px 18px; }.large-player { --large-player-gap:28px; }.large-player-cover { width:190px;height:190px; }.large-player-extras { flex-wrap:wrap;gap:0; }.large-lyrics { gap:12px; }.large-player-title h1 { margin-top:18px; }.large-dock-actions>button:first-child { display:none; } }
+@media(max-height:650px) { .large-nav { padding-top:12px; }.large-brand { margin-bottom:12px!important; }.large-nav-items { gap:4px; }.large-nav-items>button { min-height:54px!important; }.large-version { font-size:var(--text-11);padding-top:8px; }.large-topbar { margin-bottom:4px; }.large-page-heading { margin:0 0 20px; }.large-page-heading p { margin-top:6px; }.large-player-cover { width:150px;height:150px; }.large-player-title h1 { margin:14px 0 6px;font-size:var(--text-23); }.large-player-title p { margin-bottom:8px; }.large-player .large-play { width:62px;height:62px; }.large-player .large-progress { margin:6px 0 10px; }.large-player-header button { min-height:48px; }.large-lyrics { gap:8px; }.large-lyric-window>.large-lyric-line { min-height:44px!important;font-size:calc(22px * var(--large-lyric-scale))!important; }.large-video { max-height:220px; }.large-video.expanded { max-height:none; } }
 @media(prefers-reduced-motion:reduce) { [data-layout="large"] * { scroll-behavior:auto!important;transition:none!important;animation:none!important; } }
 .large-video .video-startup-status { z-index:6; }
 .large-card-art { aspect-ratio:16/9; }
@@ -395,10 +432,10 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 .large-page-heading p { margin:5px 0 0;font-size:var(--text-rem-0-9); }
 .large-dock-song>.artwork[data-artwork-wide] { width:84px;height:48px;background:transparent; }
 .large-dock-song>.artwork[data-artwork-fit="natural"] img { object-fit:contain; }
-.large-resume>.artwork[data-artwork-wide] { width:clamp(150px,19vw,230px);height:clamp(85px,10.7vw,130px);background:transparent; }
+.large-resume>.artwork[data-artwork-wide] { width:clamp(150px,19vw,230px);height:clamp(85px,10.7vw,130px); }
 .large-player { background:var(--base); }
 [data-layout="large"] .large-options button[aria-disabled="true"] { opacity:.65;cursor:progress; }
-@media(max-height:650px) { .large-section-heading { margin:18px 0 12px; }.large-resume { padding:16px; }.large-home-shortcuts>button { padding:14px!important; } }
+@media(max-height:650px) { .large-section-heading { margin:18px 0 12px; }}
 
 
 
@@ -528,50 +565,11 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
  [data-layout="large"] .large-dock-actions button { min-height:48px;padding:6px 8px; }
 }
 
-.large-home-top { grid-template-columns:minmax(0,1fr) 230px; }
-.large-home .large-resume { height:120px;padding:16px;gap:16px; }
-.large-home .large-resume>.artwork { width:86px;height:86px; }
-.large-home .large-resume>.artwork[data-artwork-wide] { width:116px;height:76px; }
-.large-home .large-resume>div { flex:1;min-width:0; }
-.large-home .large-resume h2 { margin:5px 0;font-size:var(--text-19);line-height:1.4;white-space:nowrap;display:block;text-overflow:ellipsis;overflow:hidden; }
-@supports (font-size: clamp(1px, 1vw, 2px)) {
-  .large-home .large-resume h2 { font-size:clamp(var(--text-19), calc(1.8vw * var(--text-multiplier, 1) * var(--text-scale, 1)), var(--text-26)); }
-}
-.large-home .large-resume p { margin:0;font-size:var(--text-rem-0-9); }
-.large-home .large-resume>button { flex:none;min-height:48px;padding:10px 14px; }
-.large-home .large-home-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
-[data-layout="large"] .large-home .large-home-shortcuts>button { flex-direction:column;justify-content:center;padding:12px;gap:10px; }
-.large-home .large-home-shortcuts strong { font-size:var(--text-rem-1);white-space:nowrap; }
+/* The home card and shortcuts are laid out once, above, in one compact row.
+   The old two-pass home overrides (a later 230px shortcut column, fixed 120px
+   card, 116px artwork and flex-direction:column shortcuts) were removed so
+   nothing here silently reverts the horizontal resume row. */
 .large-home-playlists .large-card-art { aspect-ratio:16/9; }
-.large-home .large-section-heading { margin:16px 0 10px; }
-.large-home .large-section-heading button { min-height:44px;padding:8px 14px; }
-.large-home-playlists .large-card strong { margin-top:10px; }
-.large-home-playlists .large-card small { margin-top:4px; }
-@media(max-height:560px) {
- .large-home .large-resume { height:92px;padding:12px;gap:12px; }
- .large-home .large-resume>.artwork { width:64px;height:64px; }
- .large-home .large-resume>.artwork[data-artwork-wide] { width:84px;height:56px; }
- .large-home .large-section-heading { margin:10px 0 6px; }
- .large-player { gap:8px;padding-top:8px;padding-bottom:8px; }
- .large-player-title h1 { margin-top:10px; }
- .large-player-footer { padding-top:0; }
-}
-
-@media(max-height:500px) {
- .large-shell.home-open .large-topbar button { min-height:44px; }
- .large-shell.home-open .large-topbar .large-icon { width:44px;height:44px;min-width:44px; }
- .large-home .large-section-heading button { min-height:44px;padding:8px 14px; }
- .large-home .large-home-top { gap:12px;grid-template-columns:minmax(0,1fr) 210px; }
- .large-home .large-resume { height:80px;padding:10px; }
- .large-home .large-resume>.artwork { width:54px;height:54px; }
- .large-home .large-resume>.artwork[data-artwork-wide] { width:72px;height:46px; }
- .large-home .large-resume h2 { font-size:var(--text-18);margin:2px 0; }
- .large-home .large-resume p { font-size:var(--text-rem-0-8); }
- .large-home .large-section-heading { margin:6px 0 4px; }
- .large-home-playlists .large-card-art { aspect-ratio:2; }
- .large-home-playlists .large-card strong { margin-top:6px; }
- .large-home-playlists .large-card small { margin-top:2px; }
-}
 
 /* Supplemental lines share a centered lyric cell, without moving the footer. */
 [data-layout="large"] .large-lyric-window>.large-lyric-line { flex-direction:column;gap:4px; }
@@ -637,7 +635,7 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 .large-grid .large-card-art { width:min(100%,calc(var(--large-card-height) * var(--large-card-ratio,1.777778)));aspect-ratio:var(--large-card-ratio,16/9); }
 .large-grid .large-creator .large-card-art { width:var(--large-card-height);max-width:100%;aspect-ratio:1; }
 .large-grid .large-card-art>.artwork[data-artwork-fit="natural"]:has(img):not([data-artwork-wide]) { width:100%;aspect-ratio:auto;left:0;right:0;transform:none; }
-@media(max-height:500px) { .large-shell.home-open .large-main { padding-bottom:12px; }.large-home .large-resume { height:80px; } }
+@media(max-height:500px) { .large-shell.home-open .large-main { padding-bottom:12px; } }
 .large-grid .large-card>strong { margin-top:12px; }
 .large-grid .large-card>small { margin-top:4px; }
 
@@ -662,8 +660,8 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 @supports not (width:min(100%,1px)) {
  .large-nav-items>button>svg,.large-sync>svg { margin-right:10px; }
  .large-search>svg { margin-right:12px; }
- .large-home .large-resume>.artwork { margin-right:16px; }
- .large-home-shortcuts>button>svg { margin-bottom:8px; }
+ .large-home .large-resume>.large-resume-copy { margin-right:16px; }
+ .large-home-shortcuts>button>svg { margin-right:12px; }
 }
 
 @supports not (inset:0) {
@@ -708,23 +706,7 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 .large-queue-tools > span { margin-right:auto; }
 .large-queue-tools > button { margin-left:8px; }
 
-/* Car home resume card: keep the artwork, title and action in separate grid
-   cells. At car DPI the wide-screen rem and Android font boosting made the
-   inline action push its label out of the card and crush the title into a
-   one-character column. Fixed readable type and a second row for the action
-   give the title the full text column at every scale. */
-.large-home .large-resume { display:grid; grid-template-columns:86px 1fr; grid-template-rows:auto auto; column-gap:14px; row-gap:4px; align-items:center; align-content:center; height:auto; min-height:120px; padding:16px; overflow:hidden; }
-.large-home .large-resume>.artwork { grid-column:1; grid-row:1 / span 2; width:86px; height:86px; }
-.large-home .large-resume>.artwork[data-artwork-wide] { width:86px; height:62px; }
-.large-home .large-resume>div { grid-column:2; grid-row:1; align-self:end; min-width:0; width:100%; }
-.large-home .large-resume small { font-size:var(--text-12); line-height:1.35; }
-.large-home .large-resume h2 { margin:3px 0 0; font-size:var(--text-20); line-height:1.3; }
-.large-home .large-resume p { margin:2px 0 0; font-size:var(--text-14); line-height:1.35; }
-.large-home .large-resume>button { grid-column:2; grid-row:2; justify-self:start; align-self:center; flex:none; width:auto; max-width:100%; min-width:0; min-height:44px; height:auto; padding:8px 12px; gap:6px; font-size:var(--text-15); line-height:1.2; white-space:nowrap; }
-.large-home .large-resume>button svg { width:16px; height:16px; }
-
 /* Ported from upstream car dialogs: bounded scroll body owns dialog footer. */
 .large-dialog[data-scroll="body"]{display:flex;flex-direction:column;overflow:hidden}
 .large-dialog[data-scroll="body"]>header{flex:none}
 .large-dialog[data-scroll="body"]>.dialog-scroll-body{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
-

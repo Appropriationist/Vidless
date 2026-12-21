@@ -6,7 +6,7 @@
  * minmax()/color-mix/env() so Chromium 66 car WebView renders it unchanged.
  */
 .favorite-destination-dialog { width: 430px;max-width: calc(100vw - 32px); }
-.favorite-destination-dialog > header h3 { font-size: var(--text-17); }
+.favorite-destination-dialog > header h3, .favorite-destination-dialog > header h2 { font-size: var(--text-17); }
 .favorite-destination { display: grid; padding: 4px 22px 22px; }
 .favorite-destination > * + * { margin-top: 10px; }
 .favorite-destination-lead { display: flex; align-items: center; margin: 0 0 2px; color: var(--coral); }
@@ -64,3 +64,56 @@
   .favorite-option-art { flex-basis: 40px; width: 40px; height: 40px; margin-right: 10px; }
   .favorite-destination { padding-left: 16px; padding-right: 16px; }
 }
+
+/*
+ * Car edition: the feature is shared with desktop/phone, but its dialog is
+ * rendered by LargeDialog (h2 heading, scrim, measured target size). The
+ * large-screen theme's generic button rule is more specific than the option
+ * rules above, so without this block the rows lose their card surface/border,
+ * grow to 54px + 24px pad, and the 24px icon rule shrinks label/copy columns.
+ * Scope every override to the dialog so the rest of the car theme is untouched.
+ */
+:root[data-layout="large"] .favorite-destination-dialog { width: 560px;max-width: calc(100vw - 48px);max-height: calc(100vh - 32px);padding: 24px 28px 24px; }
+:root[data-layout="large"] .favorite-destination-dialog > header { margin-bottom: 14px; }
+:root[data-layout="large"] .favorite-destination-dialog > header h2 { font-size: var(--text-20); }
+:root[data-layout="large"] .favorite-destination-dialog > header .large-icon { flex: none; }
+:root[data-layout="large"] .favorite-destination { padding: 0; }
+:root[data-layout="large"] .favorite-destination-lead strong { font-size: var(--text-17); }
+:root[data-layout="large"] .favorite-destination-lead small { font-size: var(--text-13); }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-options > * + * { margin-top: 10px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option { display: flex;justify-content: flex-start;width: 100%;min-height: 72px;padding: 12px 14px;border: 1px solid var(--line);border-radius: 16px;background: var(--panel);color: var(--ink);font-size: var(--text-16);line-height: 1.4;text-align: left;white-space: normal; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option:hover:not(:disabled) { border-color: var(--cyan);background: var(--panel-raised);color: var(--ink); }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option:focus-visible { border-color: var(--cyan);background: var(--panel-raised);outline: 3px solid var(--cyan);outline-offset: 2px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option:disabled { opacity: .55; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-art { flex: 0 0 48px;width: 48px;height: 48px;margin-right: 14px;border-radius: 14px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-art > svg { width: 21px;height: 21px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-copy { display: grid;flex: 1 1 auto;min-width: 0;text-align: left; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-copy strong { overflow: visible;white-space: normal;font-size: var(--text-17);line-height: 1.4; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-copy small { overflow: visible;white-space: normal;font-size: var(--text-13);line-height: 1.45; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-compact { min-height: 64px;padding: 10px 12px;border-radius: 14px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-compact .favorite-option-art { flex-basis: 42px;width: 42px;height: 42px;margin-right: 12px;border-radius: 12px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-option-compact .favorite-option-copy strong { font-size: var(--text-16); }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-existing { margin-top: 6px;padding-top: 12px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-existing > p { font-size: var(--text-13);margin: 0 2px 8px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-existing > .favorite-option + .favorite-option { margin-top: 8px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-form { padding: 16px;border-radius: 16px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-form > label { font-size: var(--text-13);margin-bottom: 8px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-form > input { width: 100%;min-height: 54px;padding: 12px 14px;border: 1px solid var(--line);border-radius: 12px;background: var(--panel);color: var(--ink);font: inherit;font-size: var(--text-16);outline: none;box-shadow: none; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-form > input:focus { border-color: var(--cyan);box-shadow: 0 0 0 3px rgba(81, 219, 234, .22); }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-actions { margin-top: 12px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-actions .ui-btn,
+:root[data-layout="large"] .favorite-destination-dialog .favorite-dialog-footer .ui-btn { display: inline-flex;align-items: center;justify-content: center;min-width: 112px;min-height: 52px;padding: 10px 20px;margin-left: 10px;border: 1px solid var(--ui-button-border, var(--line));border-radius: 14px;background: var(--ui-button-surface, var(--panel));color: var(--ui-button-ink, var(--ink));font-size: var(--text-16);font-weight: 600;line-height: 1.3;white-space: nowrap; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-actions .ui-btn.ui-btn-primary,
+:root[data-layout="large"] .favorite-destination-dialog .favorite-dialog-footer .ui-btn.ui-btn-primary { background: var(--cyan);border-color: var(--cyan);color: var(--extension-accent-foreground, var(--on-accent)); }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-actions .ui-btn.ui-btn-primary:hover,
+:root[data-layout="large"] .favorite-destination-dialog .favorite-dialog-footer .ui-btn.ui-btn-primary:hover { color: var(--extension-accent-foreground, var(--on-accent));filter: brightness(1.1); }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-create-actions .ui-btn.ui-btn-ghost:hover,
+:root[data-layout="large"] .favorite-destination-dialog .favorite-dialog-footer .ui-btn.ui-btn-ghost:hover { background: var(--panel-raised);color: var(--ink); }
+:root[data-layout="large"] .favorite-destination-dialog .ui-btn > svg { flex: none;width: 18px;height: 18px;margin-right: 6px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-destination-status,
+:root[data-layout="large"] .favorite-destination-dialog .favorite-destination-error { font-size: var(--text-14);line-height: 1.6; }
+:root[data-layout="large"] .favorite-destination-dialog > .favorite-dialog-footer { padding: 0;margin-top: 0;justify-content: flex-end; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-outcome { padding: 6px 8px 18px;justify-items: center; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-outcome-art > svg { width: 28px;height: 28px; }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-outcome strong { font-size: var(--text-20); }
+:root[data-layout="large"] .favorite-destination-dialog .favorite-outcome p { max-width: 390px;margin: 0;font-size: var(--text-15);line-height: 1.7; }

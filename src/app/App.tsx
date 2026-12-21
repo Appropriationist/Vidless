@@ -72,7 +72,7 @@ import {ScopedSearchField} from '../features/search/ScopedSearchField'
 import {SearchField} from '../features/search/SearchField'
 import {useSearchHistory} from '../features/search/useSearchHistory'
 import {LibraryView, MusicLibraryView} from '../features/library/LibraryView'
-import {beginFavorite, confirmLiked, useFavoriteIntent} from '../features/library/favoriteIntent'
+import {beginFavorite, confirmLiked, hasFavoriteOnlyPreference, quickFavorite, useFavoriteIntent} from '../features/library/favoriteIntent'
 import {LyricsView} from '../features/lyrics/LyricsView'
 import {PlayingVideoReplacement} from '../features/library/PlayingVideoReplacement'
 import {formatDuration} from '../shared/time'
@@ -702,8 +702,25 @@ export function App() {
     if (!latest) return undefined
     const likedNow = favoriteSession ?? latest.liked
     if (!likedNow) {
-      // Unliked: never write silently. The shared dialog lets the person choose
-      // 「仅喜欢」, a playlist or a new playlist (or cancel without changing the heart).
+      // Never write before the person's choice. If they explicitly chose "仅喜欢"
+      // last time, reuse that destination without reopening the chooser; any
+      // failed write is reported and never reported as a successful like.
+      if (hasFavoriteOnlyPreference()) {
+        if (favoriteRunning.current) return undefined
+        favoriteRunning.current = true
+        setFavoritePending(true)
+        try {
+          const saved = await quickFavorite({...latest, liked: false})
+          updatePlayerTrack({...latest, ...saved, liked: true})
+          await Promise.all(['library', 'playlists', 'home-recent'].map(key => queryClient.invalidateQueries({queryKey: accountQueryKey(key)})))
+        } catch (error) {
+          setActionError(`收藏失败：${commandErrorMessage(error)}`)
+        } finally {
+          favoriteRunning.current = false
+          setFavoritePending(false)
+        }
+        return undefined
+      }
       beginFavorite({...latest, liked: false}, 'dock-favorite')
       return undefined
     }

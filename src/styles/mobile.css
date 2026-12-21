@@ -339,3 +339,74 @@
   border-color: color-mix(in srgb, var(--cyan) 60%, transparent);
   background: color-mix(in srgb, var(--cyan) 14%, transparent);
 }
+
+/* ---- Phone touch targets ----
+   The standard Android phone (and iOS) shares the desktop control rules with
+   native tablets. A few actions still used desktop-height hit areas. Keep the
+   visible glyphs/capsules compact and expand only the hit boxes on the native
+   mobile layout, not on a narrow desktop window or the separate car edition.
+   The standalone-download style is last in the cascade; the default downloads
+   page is checked here as well. */
+:root[data-layout="mobile"] .app-shell .downloads-tab,
+:root[data-layout="mobile"] .app-shell .downloads-tool {
+  min-height: 44px;
+}
+:root[data-layout="mobile"] .app-shell .downloads-tabs { flex-wrap: wrap; }
+:root[data-layout="mobile"] .app-shell .downloads-bulk button {
+  min-height: 44px;
+  padding-left: 13px;
+  padding-right: 13px;
+}
+:root[data-layout="mobile"] .app-shell .search-field .search-reset {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+:root[data-layout="mobile"] .app-shell .search-suggestions header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+}
+:root[data-layout="mobile"] .app-shell .settings-card .theme-options > button { min-height: 44px; }
+/* The swatch is a small colour chip by design; its button stays 26px wide,
+   while an invisible pseudo-element supplies the finger-sized hit area. */
+:root[data-layout="mobile"] .app-shell .settings-card .accent-swatch {
+  position: relative;
+}
+:root[data-layout="mobile"] .app-shell .settings-card .accent-swatch::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  bottom: -9px;
+  left: -9px;
+}
+:root[data-layout="mobile"] .app-shell .settings-card .accent-options {
+  gap: 14px 18px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+:root[data-layout="mobile"] .app-shell .search-cache-presets { gap: 8px; }
+:root[data-layout="mobile"] .app-shell .search-cache-presets button { min-height: 44px; }
+/* These controls are currently 42px/40px/34px high in the measured phone
+   layout. Keep them in place; only extend the finger-sized click areas. */
+:root[data-layout="mobile"] .app-shell:not(.queue-visible) .player-dock .dock-controls > .play-toggle {
+  position: relative;
+}
+:root[data-layout="mobile"] .app-shell:not(.queue-visible) .player-dock .dock-controls > .play-toggle::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  bottom: -1px;
+  left: -1px;
+}
+:root[data-layout="mobile"] .app-shell .topbar .mobile-search-entry,
+:root[data-layout="mobile"] .app-shell .topbar-actions > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+:root[data-layout="mobile"] .app-shell .sync-settings .sync-primary {
+  min-height: 44px;
+}

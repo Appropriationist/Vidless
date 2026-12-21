@@ -11,7 +11,7 @@ import {useDownloadedTrackIds} from '../downloads/useDownloadedTrackIds'
 import {accountEpoch} from '../../services/accountScope'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Heart, Library, ListPlus, Play, Search} from '../../shared/icons'
-import {beginFavorite, confirmLiked, useFavoriteIntent} from './favoriteIntent'
+import {beginFavorite, confirmLiked, hasFavoriteOnlyPreference, quickFavorite, useFavoriteIntent} from './favoriteIntent'
 import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react'
 import type {Track} from '../../domain/track'
 import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeSavedTracks, removeTracksFromPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
@@ -324,8 +324,28 @@ export function LibraryView({
     if (favoritePending.has(track.id)) return
     const previous = favoriteStateFor(track)
     if (!previous) {
-      // Never silently write on a like: the shared dialog asks whether to
-      // add to 我喜欢 only, a chosen playlist, or a brand-new playlist.
+      // A remembered explicit "仅喜欢" skips only the chooser, never the save.
+      // Otherwise the shared dialog asks for 我喜欢, an existing or a new list.
+      if (hasFavoriteOnlyPreference()) {
+        setFavoritePending(value => new Set(value).add(track.id))
+        setFavoriteError('')
+        try {
+          const saved = await quickFavorite({...track, liked: false})
+          setFavoriteOverrides(value => ({...value, [track.id]: true}))
+          updatePlayerTrack({...track, ...saved, liked: true})
+          await refresh()
+        } catch (cause) {
+          confirmLiked(track.id, false)
+          setFavoriteError(`收藏失败：${commandErrorMessage(cause)}`)
+        } finally {
+          setFavoritePending(value => {
+            const copy = new Set(value)
+            copy.delete(track.id)
+            return copy
+          })
+        }
+        return
+      }
       beginFavorite({...track, liked: false}, `library:${track.id}`)
       return
     }
